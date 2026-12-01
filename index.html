@@ -1,36 +1,69 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<title>Studio</title>
-<link rel="stylesheet" href="viewer.css">
-<script>window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "global" }, startup: { typeset: false } };</script>
-<script src="markdown.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JaYus studio</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#3f37c9">
+<link rel="stylesheet" href="theme/theme.css">
+<link rel="stylesheet" href="app.css">
+<script src="boot.js"></script>
+<script defer src="vendor/tex-svg-full.js"></script>
+<script defer src="vendor/highlight.min.js"></script>
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="#/"><span class="logo">J</span><span id="siteTitle">Studio</span></a>
-  <div class="who" id="who"></div>
-</header>
-<main id="view"></main>
-<dialog id="connect">
-  <form method="dialog" class="dlg">
-    <h2>Connect GitHub</h2>
-    <p>Private materials live in a private GitHub repository. If its owner has shared it with you, a GitHub token lets this page read it. GitHub checks your access; the token is sent only to <code>api.github.com</code>.</p>
-    <ol>
-      <li><a id="tokLink" target="_blank" rel="noopener">Create a classic token</a> with the <b>repo</b> scope and a short expiry (GitHub has no narrower option for repositories shared with you).</li>
-      <li>Accept the invitation to the private repository, if you have not yet.</li>
-      <li>Paste the token here.</li>
-    </ol>
-    <input id="tok" type="password" placeholder="ghp_…" autocomplete="off" spellcheck="false">
-    <label class="rem"><input type="checkbox" id="remember"> Remember on this device (otherwise until this tab closes)</label>
-    <p class="err" id="tokErr"></p>
-    <div class="acts"><button value="cancel" class="btn">Cancel</button><button id="tokGo" value="default" class="btn primary">Connect</button></div>
-  </form>
-</dialog>
-<div id="zoom" hidden><img alt=""></div>
-<script src="viewer.js"></script>
+<button class="skip-link" data-act="skip">Skip to content</button>
+<div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="app">
+  <aside class="side">
+    <div class="logo">
+      <button class="avatar" id="avatarBtn" data-act="avatar" title="Change your avatar"></button>
+      <a class="logo-text" href="#/"><b>JaYus</b><small id="ownerName"></small></a>
+    </div>
+    <nav class="side-nav-main" id="sideNav">
+      <a href="#/projects" data-nav="projects" title="Projects"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg></i><span>Projects</span></a>
+      <a href="#/papers" data-nav="papers" title="Papers"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/><path d="M9 7.5h6"/></svg></i><span>Papers</span></a>
+      <a href="#/notes" data-nav="notes" title="Notes"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M14.5 3.5V7.5H18.5"/><path d="M9 11.5h6M9 15h6M9 18h3.5"/></svg></i><span>Notes</span></a>
+      <a href="#/blogs" data-nav="blogs" title="Blogs"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19.5 8.5l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg></i><span>Blogs</span></a>
+      <a href="#/slides" data-nav="slides" title="Slides"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="m10.5 7.8 3.8 2.45-3.8 2.45z"/><path d="M12 16.5V20M8.5 20h7"/></svg></i><span>Slides</span></a>
+      <a href="#/settings" data-nav="settings" title="Settings"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1"/><circle cx="15" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17.5" r="2"/></svg></i><span>Settings</span></a>
+    </nav>
+    <div class="side-projects" id="sideProjects"></div>
+    <div class="side-foot">
+      <div class="agent-dots" id="agentDots"></div>
+      <div class="row" style="gap:6px"><button class="icon-btn" data-act="theme" title="Toggle theme">◐</button><button class="icon-btn" id="sideToggle" data-act="side-toggle" title="Collapse sidebar (⌘\)">«</button></div>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="top">
+      <button class="icon-btn menu-btn" data-act="menu" aria-label="Toggle sidebar" title="Toggle sidebar (⌘\)">☰</button>
+      <div class="crumbs" id="crumbs"></div>
+      <nav class="top-nav" aria-label="More"><a class="top-link" href="#/" data-nav="home" title="Home"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/></svg></i><span>Home</span></a><a class="top-link" href="#/agents" data-nav="agents" title="Agents"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3.5 12.7 8.3 17.5 10l-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z"/><path d="m18 14.5.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg></i><span>Agents</span></a><a class="top-link" href="#/skills" data-nav="skills" title="Skills"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5"/><path d="m3.5 16.5 8.5 4.5 8.5-4.5"/></svg></i><span>Skills</span></a></nav>
+      <button class="icon-btn" data-act="pet-toggle" title="Cat"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><ellipse cx="6" cy="10" rx="2.1" ry="2.7"/><ellipse cx="10" cy="6.2" rx="2.1" ry="2.8"/><ellipse cx="14.4" cy="6.2" rx="2.1" ry="2.8"/><ellipse cx="18.3" cy="10" rx="2.1" ry="2.7"/><path d="M12.2 11.2c-2.9 0-6 3.6-6 6.1 0 1.8 1.4 2.7 3 2.7 1.1 0 1.9-.6 3-.6s1.9.6 3 .6c1.6 0 3-.9 3-2.7 0-2.5-3.1-6.1-6-6.1z"/></svg></button>
+      <button class="icon-btn" data-act="app-full" title="Full screen">⤢</button>
+      <button class="search-trigger" data-act="palette"><span>Search papers, projects, Q&amp;A…</span><kbd>⌘K</kbd></button>
+      <button class="btn primary" data-act="dock">✦ Ask JaYus</button>
+    </header>
+    <div class="view" id="view"></div>
+  </main>
+</div>
+
+<!-- chat dock -->
+<aside class="dock" id="dock" aria-hidden="true"></aside>
+<!-- presenter -->
+<div class="presenter" id="presenter" hidden>
+  <iframe id="presenterFrame" title="Slides" allow="fullscreen" allowfullscreen></iframe>
+  <div class="presenter-bar"><button class="btn" data-act="present-close" title="Close (Esc)">✕ Close</button><button class="btn" data-act="present-full" title="Full screen (F)">⤢ Full screen</button><a class="btn" id="presenterOpen" target="_blank" title="Open in a new tab">↗</a></div>
+</div>
+<div class="modal-wrap" id="modal" hidden></div>
+<div class="modal-wrap modal2" id="modal2" hidden></div>
+<div class="palette-wrap" id="palette" hidden></div>
+<div class="toasts" id="toasts"></div>
+
+<script src="markdown.js"></script>
+<script src="site.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

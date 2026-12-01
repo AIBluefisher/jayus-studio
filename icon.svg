@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="jy-bg" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#232a66"/><stop offset=".55" stop-color="#121638"/><stop offset="1" stop-color="#0a0c20"/></linearGradient>
+    <radialGradient id="jy-glow" cx=".28" cy=".22" r=".75"><stop offset="0" stop-color="#5b7cff" stop-opacity=".55"/><stop offset="1" stop-color="#5b7cff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="jy-glow2" cx=".85" cy=".9" r=".6"><stop offset="0" stop-color="#f72585" stop-opacity=".35"/><stop offset="1" stop-color="#f72585" stop-opacity="0"/></radialGradient>
+    <linearGradient id="jy-ring" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4cc9f0"/><stop offset=".55" stop-color="#7b6cff"/><stop offset="1" stop-color="#ff4fa3"/></linearGradient>
+    <linearGradient id="jy-j" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd6ff"/></linearGradient>
+    <clipPath id="jy-front" clipPathUnits="userSpaceOnUse"><rect x="-20" y="33" width="104" height="40"/></clipPath>
+    <filter id="jy-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#jy-bg)"/>
+  <rect width="64" height="64" rx="15" fill="url(#jy-glow)"/>
+  <rect width="64" height="64" rx="15" fill="url(#jy-glow2)"/>
+  <!-- orbit, back half -->
+  <g transform="rotate(-24 32 33)"><ellipse cx="32" cy="33" rx="25.5" ry="9" fill="none" stroke="url(#jy-ring)" stroke-width="2.4" opacity=".55"/></g>
+  <!-- J -->
+  <path d="M37.5 13.5 V34 a8.5 8.5 0 0 1 -16.2 3.6" fill="none" stroke="#0a0c20" stroke-opacity=".5" stroke-width="9.5" stroke-linecap="round"/>
+  <path d="M37.5 13.5 V34 a8.5 8.5 0 0 1 -16.2 3.6" fill="none" stroke="url(#jy-j)" stroke-width="7" stroke-linecap="round"/>
+  <!-- orbit, front half (passes over the J) -->
+  <g transform="rotate(-24 32 33)" clip-path="url(#jy-front)"><ellipse cx="32" cy="33" rx="25.5" ry="9" fill="none" stroke="url(#jy-ring)" stroke-width="2.6"/></g>
+  <!-- spark at the end of the orbit -->
+  <circle cx="55.3" cy="22.6" r="3.4" fill="#ff7ac0" opacity=".7" filter="url(#jy-soft)"/>
+  <path d="M55.3 17.4 L56.4 21.5 L60.5 22.6 L56.4 23.7 L55.3 27.8 L54.2 23.7 L50.1 22.6 L54.2 21.5Z" fill="#fff"/>
+  <!-- glass rim -->
+  <rect x=".75" y=".75" width="62.5" height="62.5" rx="14.3" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.5"/>
+</svg>
