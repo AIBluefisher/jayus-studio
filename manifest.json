@@ -2,6 +2,23 @@
  "title": "JaYus studio",
  "owner": "AIBluefisher",
  "privateRepo": "jayus-studio-private",
- "published": "2026-12-01T20:46:32.183Z",
- "projects": []
+ "published": "2026-12-01T20:49:33.018Z",
+ "projects": [
+  {
+   "id": "prjf787047e66",
+   "name": "3D Coding LLM",
+   "icon": "🧊",
+   "description": "Train an open model into a 3D coding agent whose programs build, render and behave like the target across Web3D, Blender, CAD and Unity, on one shared harness and scorer.",
+   "materials": [
+    {
+     "id": "m4a95a2b76d",
+     "name": "Project proposal",
+     "kind": "md",
+     "entry": "3DCodingProposal.md",
+     "updated": "2026-12-01T20:49:31.219Z",
+     "path": "m/prjf787047e66/m4a95a2b76d/"
+    }
+   ]
+  }
+ ]
 }
