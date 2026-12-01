@@ -1,4 +1,7 @@
-// Web slides: the presentation engine. A 1440 x 900 design canvas scaled to fill the window, step builds within a
+// Copyright (c) 2026 Yu Chen. All rights reserved.
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+// SpatialArena talk: the presentation engine. A 1440 x 900 design canvas scaled to fill the window, step builds within a
 // slide ([data-s]), fly-through transitions between slides over a faint star field, page numbers, overview, laser,
 // fullscreen, print. Slides announce themselves with "slideenter" / "slideleave" events so the live visuals (LiDAR
 // replay, depth and trajectory fits, video) run only while their slide is shown.
@@ -233,6 +236,47 @@
     $("fullscreenToggle").addEventListener("click", toggleFullscreen);
     $("pdfExport").addEventListener("click", () => window.print());
     addEventListener("hashchange", () => { const n = parseInt(location.hash.slice(1), 10); if (n) go(n - 1, { atEnd: true }); });
+
+    // ---------------------------------------------------------------- leaderboard (paper, Table 3: top 12)
+    // per cell: [value, rank] (rank 1–3 colored gold / silver / bronze, larger ranks printed small)
+    const BOARD = [
+        ["VGGT-Ω", 87.6, 3.4, [96.3, 2], [96.4, 1], [84.0, 7], [94.7, 1], [66.8, 6]],
+        ["π³-X", 85.9, 5.6, [94.7, 5], [92.1, 2], [90.3, 3], [89.0, 9], [63.3, 9]],
+        ["Déjà View", 84.4, 6.2, [88.0, 13], [87.3, 5], [88.3, 4], [93.1, 2], [65.6, 7]],
+        ["IGGT4D", 82.1, 8.2, [89.4, 11], [85.9, 6], [84.1, 6], [90.5, 8], [60.8, 10]],
+        ["DA3-L", 80.3, 10.4, [87.1, 17], [85.1, 7], [86.1, 5], [87.9, 10], [55.3, 13]],
+        ["DA3-G", 80.1, 6.6, [93.5, 7], [88.0, 4], [92.1, 1], [92.4, 4], [34.5, 17]],
+        ["DA3-NGL", 80.0, 7.0, [92.1, 9], [89.0, 3], [91.9, 2], [92.7, 3], [34.3, 18]],
+        ["OmniVGGT", 70.4, 14.4, [85.5, 18], [78.1, 10], [76.3, 8], [82.5, 13], [29.7, 23]],
+        ["VGGT", 69.1, 12.8, [87.7, 14], [75.9, 12], [61.3, 13], [90.7, 5], [30.0, 20]],
+        ["RobustVGGT", 69.1, 13.0, [87.7, 14], [75.9, 12], [61.3, 14], [90.7, 5], [30.0, 20]],
+        ["FastVGGT", 64.5, 16.6, [54.2, 35], [75.9, 12], [72.0, 9], [90.6, 7], [30.0, 20]],
+        ["AMB3R", 63.3, 15.6, [92.8, 8], [72.7, 16], [70.3, 10], [51.4, 20], [29.3, 24]],
+    ];
+    const cell = ([v, r]) => r <= 3 ? `<td class="g${r}">${v.toFixed(1)}</td>` : `<td>${v.toFixed(1)}<span class="rk">${r}</span></td>`;
+    $("boardBody").innerHTML = BOARD.map((row, i) => `<tr${i >= 3 ? ` data-s="${i < 7 ? 1 : 2}"` : ""}>
+        <td>${i + 1}</td><td class="l">${row[0]}</td><td${i < 3 ? ` class="g${i + 1}"` : ""}><b>${row[1].toFixed(1)}</b></td>
+        <td>${row[2].toFixed(1)}</td>${row.slice(3).map(cell).join("")}</tr>`).join("");
+    maxStep[slides.findIndex(s => s.contains($("boardBody")))] = 2;
+
+    // ---------------------------------------------------------------- video depth clips
+    const clipSlide = document.querySelector(".clip-video")?.closest(".slide");
+    if (clipSlide) {
+        const video = clipSlide.querySelector(".clip-video"), tabs = clipSlide.querySelector(".clip-tabs");
+        const clips = [["StPancrasCorridor_full_cam1", "Corridor"], ["NationalScotlandMuseum6_clip02_cam0", "Museum"],
+            ["ChrispMarket_clip00_cam2", "Market"]];
+        const show = k => {
+            video.src = `assets/media/${clips[k][0]}.mp4`;
+            [...tabs.children].forEach((b, i) => b.setAttribute("aria-selected", String(i === k)));
+            if (clipSlide.classList.contains("active")) video.play().catch(() => {});
+        };
+        clips.forEach(([, name], k) => {
+            const b = document.createElement("button"); b.textContent = name; b.addEventListener("click", () => show(k)); tabs.appendChild(b);
+        });
+        show(0);
+        clipSlide.addEventListener("slideenter", () => video.play().catch(() => {}));
+        clipSlide.addEventListener("slideleave", () => video.pause());
+    }
 
     window.deck = { go, next, prev, get current() { return current; }, slides };
     const start = parseInt(location.hash.slice(1), 10);

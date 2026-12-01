@@ -1,4 +1,7 @@
-/* Web slides. Layout and typography follow a thesis-defense PowerPoint deck: 16:10 slides (720 x 450 pt,
+/* Copyright (c) 2026 Yu Chen. All rights reserved. */
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+
+/* SpatialArena talk. Layout and typography follow the author's thesis-defense deck: 16:10 slides (720 x 450 pt,
    drawn here on a 1440 x 900 canvas, i.e. 2 px per pt), a centered Arial Bold title (27.8 pt) with a Calibri Light
    subtitle (24 pt) whose keywords carry the part colors, figures with Times New Roman labels (12 pt), body text in
    Calibri Light (20.3 pt), a gray page number (9 pt) bottom right and references bottom left. Lato Light stands in
@@ -16,8 +19,8 @@
     --red: #e0457b;       /* warnings, failures (was red) */
     --orange: #4361ee;
     --blue: #4361ee;
-    --gray: #8a93a6;
-    --grad: linear-gradient(120deg, #4361ee, #3f37c9 55%, #f72585);
+    --gray: #6b7280;   /* page numbers etc.: 4.8:1 on white (was #8a93a6, 3.1:1) */
+    --grad: #4361ee;      /* flat accent: no gradients (buttons, numbers, titles), as in the reference video */
     --light: "Calibri Light", Lato, "Helvetica Neue", Arial, sans-serif;
     --head: Arial, "Helvetica Neue", Helvetica, sans-serif;
     --serif: "Times New Roman", Times, "Liberation Serif", serif;
@@ -80,7 +83,7 @@ b, strong { font-weight: 700; }
 /* ---------------------------------------------------------------- slide furniture */
 .t { position: absolute; top: 36px; left: 40px; right: 40px; text-align: center;
     font: 700 55.6px/1.12 var(--head); color: var(--black); letter-spacing: -0.2px; }
-.t.red { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.t.red { color: var(--blue); }
 .st { position: absolute; top: 118px; left: 40px; right: 40px; text-align: center;
     font: 300 48px/1.22 var(--light); color: var(--ink); }
 .st b, .line b, .bul b, .ibul b { color: var(--black); }
@@ -89,7 +92,7 @@ b, strong { font-weight: 700; }
 .redk { color: var(--red); } .orange { color: var(--orange); } .blue { color: var(--blue); }
 .u { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; text-decoration-color: rgba(67, 97, 238, 0.55); }
 .pn { position: absolute; right: 52px; bottom: 34px; font: 400 18px var(--light); color: var(--gray); }
-.cite { position: absolute; left: 14px; bottom: 12px; right: 140px; font: 400 13.5px/1.35 var(--light); color: #5b6475; }
+.cite { position: absolute; left: 14px; bottom: 12px; right: 140px; font: 400 15px/1.35 var(--light); color: #4b5263; }
 .cite li { list-style: none; } .cite li::before { content: "• "; }
 .cite b { font-weight: 700; }
 .body { position: absolute; left: 70px; right: 70px; }
@@ -109,12 +112,12 @@ b, strong { font-weight: 700; }
 
 /* icon bullets inside the key-challenge box (24 pt) */
 .box { position: absolute; border: 4px solid transparent; border-radius: 34px;
-    background: linear-gradient(#fff, #fff) padding-box, var(--grad) border-box; box-shadow: 0 18px 40px -24px rgba(67, 97, 238, 0.45); }
+    background: #fff; border-color: #c3ccfa; box-shadow: 0 18px 40px -24px rgba(67, 97, 238, 0.35); }
 
 .ibul { list-style: none; font: 300 48px/1.28 var(--light); color: var(--ink); }
 .ibul li { position: relative; padding-left: 62px; margin: 22px 0; }
 .ibul li::before { content: ""; position: absolute; left: 6px; top: 0.36em; width: 30px; height: 30px; border-radius: 50% 50% 50% 8%;
-    background: var(--grad); transform: rotate(-45deg); box-shadow: inset -6px -6px 0 rgba(255, 255, 255, 0.3); }
+    background: var(--blue); transform: rotate(-45deg); }
 .ibul.sm { font-size: 40.6px; }
 .ibul .note { display: block; font-size: 0.7em; color: #595959; margin-top: 4px; }
 .ibul b { font-weight: 400; color: var(--black); }
@@ -188,8 +191,8 @@ body.anon .anon-only { display: block !important; }
 
 /* thanks */
 .thanks { position: absolute; inset: 0; display: grid; place-items: center; font: 700 72px var(--head); }
-.thanks span { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; padding: 0 6px 8px; }
-.bignum { font: 700 80px var(--head); background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: 6px; }
+.thanks span { color: var(--blue); padding: 0 6px 8px; }
+.bignum { font: 700 80px var(--head); color: var(--blue); padding-bottom: 6px; }
 
 /* ---------------------------------------------------------------- chrome */
 .side-nav { position: fixed; right: 10px; top: 50%; transform: translateY(-50%); z-index: 20; display: grid; gap: 5px; opacity: 0;
@@ -238,7 +241,7 @@ body.overview .slide [data-s] { opacity: 1; transform: none; filter: none; }
     .sweep { display: none; }
 }
 
-/* ---------------------------------------------------------------- title: optional live 3D backdrop (canvas in .hero-scene) */
+/* ---------------------------------------------------------------- title: the dashboard's first page, live 3D LiDAR map */
 .title-slide { background: #f5f7fa; }
 .hero-scene { position: absolute; inset: 0; }
 .hero-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
@@ -256,11 +259,11 @@ body.overview .slide [data-s] { opacity: 1; transform: none; filter: none; }
 .hero-text a { pointer-events: auto; }
 .hero-eyebrow { font: 800 17px/1 Inter, sans-serif; letter-spacing: 0.3em; text-transform: uppercase; color: #4361ee; }
 .hero-title { display: inline-flex; align-items: center; gap: 0.14em; font: 900 120px/1 Inter, sans-serif; letter-spacing: -0.045em;
-    background: linear-gradient(120deg, #4361ee, #3f37c9 55%, #f72585); -webkit-background-clip: text; background-clip: text; color: transparent;
+    color: #4361ee;
     padding: 0 8px 14px; }
 .hero-title img { height: 0.62em; width: auto; margin-right: 0.06em; }
 .hero-lead { font: 500 24px/1.42 Inter, sans-serif; color: #3b4252; }
-.hero-lead b { text-shadow: none; filter: drop-shadow(0 0 6px rgba(245, 247, 250, 0.95)); font-weight: 800; background: linear-gradient(120deg, #4361ee, #3f37c9 55%, #f72585); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero-lead b { text-shadow: none; filter: drop-shadow(0 0 6px rgba(245, 247, 250, 0.95)); font-weight: 800; color: #4361ee; }
 .hero-authors { display: flex; gap: 6px 30px; flex-wrap: wrap; justify-content: center; font: 700 23px Inter, sans-serif; color: #1f2430; margin-top: 4px; }
 .hero-authors sup { color: #f72585; font-size: 0.55em; }
 .hero-affil { display: inline-flex; align-items: center; gap: 10px; font: 800 21px Inter, sans-serif; color: #4361ee; }
@@ -269,7 +272,7 @@ body.overview .slide [data-s] { opacity: 1; transform: none; filter: none; }
 .hero-pills { display: flex; gap: 16px; margin-top: 4px; }
 .hero-pill { display: inline-flex; align-items: center; gap: 10px; padding: 10px 22px; border-radius: 999px; font: 700 18px Inter, sans-serif;
     color: #1f2430; background: #fff; border: 1px solid rgba(67, 97, 238, 0.16); box-shadow: 0 8px 20px -10px rgba(31, 36, 48, 0.35); text-decoration: none; }
-.hero-pill.primary { color: #fff; border-color: transparent; background: linear-gradient(120deg, #4361ee, #3f37c9 55%, #f72585); }
+.hero-pill.primary { color: #fff; border-color: transparent; background: #4361ee; }
 .hero-loader { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px;
     font: 500 18px Inter, sans-serif; color: #5b6475; transition: opacity 0.6s; z-index: 3; }
 .hero-loader.is-done { opacity: 0; pointer-events: none; }

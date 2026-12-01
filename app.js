@@ -753,29 +753,17 @@ function editorHTML({ value, ch, assets, previewId, previewHTML, kind, extraBar 
 const toolbar = () => `<button class="tb" data-act="md" data-md="h2" title="Heading">H2</button><button class="tb" data-act="md" data-md="b" title="Bold"><b>B</b></button><button class="tb" data-act="md" data-md="i" title="Italic"><i>I</i></button><button class="tb" data-act="md" data-md="ul" title="List">•</button><button class="tb" data-act="md" data-md="task" title="Task">☐</button><button class="tb" data-act="md" data-md="link" title="Link">🔗</button><button class="tb" data-act="md" data-md="code" title="Code">{ }</button><button class="tb" data-act="md" data-md="math" title="Math">∑</button>`;
 
 
+// a project has one deck: a linked deck folder when it has one, otherwise the deck made from project data
 function tabSlides(p) {
-  const deck = p.deck;
-  const agentDeck = AU(`/decks/agent-project-${p.id}/index.html`);
-  const linked = (p.decks || []).map((d, i) => ({ ...d, i, url: `/ext/${p.id}/${i}/index.html` }));
-  ptab().innerHTML = `${!linked.length ? `<div class="row end" style="margin-bottom:14px"><button class="btn sm" data-act="deck-scan" title="Find decks in the project folders">⌕ Find decks</button><button class="btn sm" data-act="deck-link" title="Link a deck folder">＋ Link deck</button></div>` : `<div class="card stack" style="margin-bottom:18px">
-    <div class="row between"><p class="eyebrow">Your decks</p>
-      <div class="row"><button class="btn sm" data-act="deck-scan" title="Find decks in the project folders">⌕ Scan</button><button class="btn sm" data-act="deck-link" title="Link a deck folder">＋ Link</button></div></div>
-    ${linked.length ? `<div class="decks">${linked.map(d => `<div class="card deck flat"><div class="thumb" data-act="present" data-url="${d.url}"><iframe src="${d.url}" tabindex="-1" loading="lazy"></iframe><div class="play"><span>▶</span></div></div>
-      <div class="info"><h4>${esc(d.title)}</h4><div class="row between"><span class="tiny muted mono" title="${esc(d.path)}">${esc(d.path.replace(/^\/Users\/[^/]+/, "~"))}</span>
-      <div class="row" style="gap:4px"><a class="icon-btn sm" href="${d.url}" target="_blank" title="Open in a tab">${ico("link")}</a><button class="icon-btn sm" data-act="deck-unlink" data-i="${d.i}" title="Unlink (keeps the folder)">✕</button></div></div></div></div>`).join("")}</div>`
-      : ""}
-  </div>`}
-  <div class="g2" style="align-items:start">
-    <div class="card stack"><p class="eyebrow">From project data</p>
-      <div class="row"><button class="btn primary" data-act="p-slides">⚡ Generate</button>${deck ? `<button class="btn" data-act="present" data-url="${deck.url}">▶ Present</button><a class="btn" href="${deck.url}" target="_blank">Open ↗</a>` : ""}</div>
-      ${deck ? `<div class="thumb card flat" data-act="present" data-url="${deck.url}"><iframe src="${deck.url}" tabindex="-1" loading="lazy"></iframe><div class="play"><span>▶</span></div></div><div class="tiny muted">${deck.slides} slides · ${ago(deck.at)}</div>` : ""}
-    </div>
-    <div class="card stack"><p class="eyebrow">Designed by an agent</p>
-      <textarea id="slideInstr" rows="3" placeholder="Audience, length, emphasis… (optional)"></textarea>
-      <p class="tiny muted" id="agentDeckNote">No agent-designed deck yet: ✦ Design makes one.</p>
-      <div class="row"><select id="slideAgent" style="width:auto">${agentOptions()}</select><button class="btn primary" data-act="p-slides-agent">✦ Design</button><button class="btn" data-act="present" data-url="${agentDeck}" id="agentDeckBtn" hidden>▶ Present</button></div>
-    </div></div>`;
-  fetch(agentDeck, { method: "HEAD" }).then(r => { if (!r.ok) return; const b = $("#agentDeckBtn"); if (b) b.hidden = false; const n = $("#agentDeckNote"); if (n) n.remove(); }).catch(() => {});
+  const deck = p.deck, ln = (p.decks || [])[0];
+  const one = ln ? { url: `/ext/${p.id}/0/index.html`, title: ln.title || p.name, meta: `Your deck folder · <span class="mono" title="${esc(ln.path)}">${esc(ln.path.replace(/^\/Users\/[^/]+/, "~"))}</span>` }
+    : deck ? { url: AU(deck.url), title: p.name, meta: `Made from project data · ${deck.slides} slides · ${ago(deck.at)}` } : null;
+  ptab().innerHTML = `<div class="card stack"><div class="row between"><p class="eyebrow">Slides</p>
+      <div class="row">${one ? `<button class="btn sm primary" data-act="present" data-url="${one.url}">▶ Present</button><a class="btn sm" href="${one.url}" target="_blank">Open ↗</a>` : ""}
+        ${ln ? `<button class="btn sm" data-act="deck-unlink" data-i="0" title="Stop using this folder (the folder is kept); the project then uses a deck made from its data">Unlink folder</button>`
+          : `<button class="btn sm${one ? "" : " primary"}" data-act="p-slides" title="Rebuild the deck from the project's proposal, parts and updates">⚡ ${deck ? "Update" : "Make"} from project data</button><button class="btn sm" data-act="deck-scan" title="Use a deck folder found in the project folders instead">⌕ Find a deck folder</button><button class="btn sm" data-act="deck-link" title="Use a deck folder instead">＋ Use a deck folder</button>`}</div></div>
+    ${one ? `<div class="thumb card flat" data-act="present" data-url="${one.url}" style="max-width:860px"><iframe src="${one.url}" tabindex="-1" loading="lazy"></iframe><div class="play"><span>▶</span></div></div>
+      <div class="tiny muted">${one.meta}</div>` : `<div class="empty"><b>No slides yet</b>Make them from the project data, or use a deck folder you already have.</div>`}</div>`;
   fitThumbs();
 }
 const enabledAgents = () => S.agents.list.filter(a => a.enabled);
@@ -1648,10 +1636,10 @@ function goBookmark(id) {
 async function viewSlides() {
   setNav("slides"); crumbs("Slides");
   [S.decks] = await Promise.all([api("GET", "/api/decks"), loadPubVis()]);
-  // versions of the same talk (designed by an agent, instant from project data, a linked folder, or one per blog language)
-  // are one card with a version switch
+  // one card per project (the server lists only its deck); a blog post's decks, one per language, share a card
   const KIND = { designed: "Designed", linked: "Linked", instant: "Instant", blog: "", other: "" };
-  const RANK = { designed: 0, linked: 1, blog: 2, instant: 3, other: 4 };
+  // the same order as a project's Slides tab: your linked deck, then the one made from project data, then the agent's
+  const RANK = { linked: 0, instant: 1, designed: 2, blog: 3, other: 4 };
   const groups = new Map();
   for (const d of S.decks) { const k = d.owner ? d.owner.type + ":" + d.owner.id : "deck:" + d.name; groups.set(k, [...(groups.get(k) || []), d]); }
   const cards = [...groups.values()].map(list => list.sort((a, b) => RANK[a.kind] - RANK[b.kind] || (b.updated || "").localeCompare(a.updated || "")))
@@ -1659,15 +1647,14 @@ async function viewSlides() {
   const label = d => d.kind === "blog" ? (LANG_NAMES[d.owner.lang] || "Deck") : KIND[d.kind] || "Deck";
   S.deckSel = S.deckSel || {};
   const card = (list, gi) => {
-    // open on the version picked last, otherwise the most recently updated one (the switch keeps the fixed order)
-    const d = list.find(x => x.name === S.deckSel[gi]) || list.reduce((m, x) => (x.updated || "") > (m.updated || "") ? x : m, list[0]); const o = d.owner;
+    const d = list.find(x => x.name === S.deckSel[gi]) || list[0]; const o = d.owner;
     const title = o && o.name ? (o.type === "blog" ? o.name : o.name) : d.title.replace(/ · JaYus$/, "");
     const where = o ? (o.type === "project" ? `<a href="#/project/${o.id}/slides">${esc(o.icon || "")} ${esc(o.name || "project")}</a>` : `<a href="#/read/blog/${o.post}">blog post</a>`) : "";
     return `<div class="card deck" data-gi="${gi}"><div class="thumb" data-act="present" data-url="${d.url}"><iframe src="${d.url}" tabindex="-1" loading="lazy"></iframe><div class="play"><span>▶</span></div></div>
       <div class="info"><h4 title="${esc(d.title)}">${esc(title)}</h4>
         ${list.length > 1 ? `<div class="seg deck-ver" role="tablist">${list.map(x => `<button class="${x === d ? "on" : ""}" data-act="deck-ver" data-gi="${gi}" data-name="${x.name}" title="${esc(x.title)}">${esc(label(x))}<small>${x.slides}</small></button>`).join("")}</div>` : ""}
         <div class="row between"><span class="tiny muted">${d.missing ? `<span style="color:var(--rose)">folder missing</span>` : `${d.slides} slides`} · ${ago(d.updated)}${list.length < 2 && label(d) ? " · " + esc(label(d).toLowerCase()) : ""}${where ? " · " + where : ""}</span>
-        <div class="row" style="gap:4px">${d.external ? "" : visPicker("deck:" + d.name)}<a class="icon-btn sm" href="${d.url}" target="_blank" title="Open">${ico("link")}</a>${d.external ? "" : `<button class="icon-btn sm" data-act="deck-del" data-name="${d.name}" title="Delete this version">${ico("trash")}</button>`}</div></div></div></div>`;
+        <div class="row" style="gap:4px">${visPicker("deck:" + d.name)}<a class="icon-btn sm" href="${d.url}" target="_blank" title="Open">${ico("link")}</a>${d.external ? "" : `<button class="icon-btn sm" data-act="deck-del" data-name="${d.name}" title="Delete this version">${ico("trash")}</button>`}</div></div></div></div>`;
   };
   view().innerHTML = `<div class="pagebar"></div><div class="decks">${cards.map(card).join("") || `<div class="empty">No decks</div>`}</div>`;
   fitThumbs();
