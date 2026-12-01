@@ -1659,7 +1659,8 @@ async function viewSlides() {
   const label = d => d.kind === "blog" ? (LANG_NAMES[d.owner.lang] || "Deck") : KIND[d.kind] || "Deck";
   S.deckSel = S.deckSel || {};
   const card = (list, gi) => {
-    const d = list.find(x => x.name === S.deckSel[gi]) || list[0]; const o = d.owner;
+    // open on the version picked last, otherwise the most recently updated one (the switch keeps the fixed order)
+    const d = list.find(x => x.name === S.deckSel[gi]) || list.reduce((m, x) => (x.updated || "") > (m.updated || "") ? x : m, list[0]); const o = d.owner;
     const title = o && o.name ? (o.type === "blog" ? o.name : o.name) : d.title.replace(/ · JaYus$/, "");
     const where = o ? (o.type === "project" ? `<a href="#/project/${o.id}/slides">${esc(o.icon || "")} ${esc(o.name || "project")}</a>` : `<a href="#/read/blog/${o.post}">blog post</a>`) : "";
     return `<div class="card deck" data-gi="${gi}"><div class="thumb" data-act="present" data-url="${d.url}"><iframe src="${d.url}" tabindex="-1" loading="lazy"></iframe><div class="play"><span>▶</span></div></div>
@@ -2253,15 +2254,15 @@ document.addEventListener("keydown", e => {
 
 // ---------------------------------------------------------------- avatar
 const initials = () => (S.state.owner || "Me").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
-const avatarInner = () => S.state.avatar ? `<img src="/avatar.png?v=${S.state.avatar}" alt="">` : `<span>${esc(initials())}</span>`;
+const avatarInner = () => S.state.avatar ? `<img src="${AU("/avatar.png")}?v=${S.state.avatar}" alt="">` : `<span>${esc(initials())}</span>`;
 function renderIdentity() {
   $("#avatarBtn").innerHTML = avatarInner() + `<i aria-hidden="true">✎</i>`;
   $("#ownerName").textContent = S.state.owner ? `${S.state.owner}'s studio` : "working studio";
   // the browser tab and installed app use the avatar too, when there is one
   const icon = $('link[rel="icon"]');
-  if (icon) { icon.href = S.state.avatar ? `/avatar.png?v=${S.state.avatar}` : "icon.svg"; icon.type = S.state.avatar ? "image/png" : "image/svg+xml"; }
+  if (icon) { icon.href = S.state.avatar ? `${AU("/avatar.png")}?v=${S.state.avatar}` : "icon.svg"; icon.type = S.state.avatar ? "image/png" : "image/svg+xml"; }
   const touch = $('link[rel="apple-touch-icon"]');
-  if (touch) touch.href = S.state.avatar && S.state.avatarIcon ? `/avatar-icon-192.png?v=${S.state.avatar}` : "icon-192.png";
+  if (touch) touch.href = S.state.avatar && S.state.avatarIcon ? `${AU("/avatar-icon-192.png")}?v=${S.state.avatar}` : "icon-192.png";
 }
 function avatarModal() {
   modal({ title: "Avatar", body: `<div class="row" style="gap:22px;flex-wrap:nowrap"><div class="avatar xl">${avatarInner()}</div>
@@ -2681,7 +2682,17 @@ const A = {
     try { const r = await api("POST", "/api/publish/run"); toast(`Published ${r.public} public, ${r.private} shared and ${r.me} only-me item${r.public + r.private + r.me === 1 ? "" : "s"}${r.pagesNew ? ". The site may take a minute to appear the first time" : ""}`); }
     finally { renderPublishCard(); }
   }),
-  "pub-share": guard(async () => { const i = $("#pubLogin"); const login = i.value.trim().replace(/^@/, ""); if (!login) return; renderViewers(await api("POST", "/api/publish/viewers", { login })); toast(`Invited ${login}`); }),
+  "pub-share": guard(async () => {
+    const i = $("#pubLogin"); const login = i.value.trim().replace(/^@/, ""); if (!login) return;
+    let r;
+    try { r = await api("POST", "/api/publish/viewers", { login }); }
+    catch (e) {
+      if (e.status !== 409) throw e;
+      if (!confirm(e.message + "\n\nShare with write access anyway?")) return;
+      r = await api("POST", "/api/publish/viewers", { login, write: true });
+    }
+    renderViewers(r); i.value = ""; toast(`Invited ${login}: they need to accept the invitation on GitHub`);
+  }),
   "pub-unshare": guard(async el => { if (!confirm(`Remove ${el.dataset.login}'s access to private materials?`)) return; renderViewers(await api("DELETE", `/api/publish/viewers/${encodeURIComponent(el.dataset.login)}`)); }),
   "cfg-save": guard(async () => { S.settingsDirty && S.settingsDirty.delete("studio"); $$('[data-settings="studio"] .unsaved').forEach(u => u.hidden = true); const b = {}; $$("[data-cfg]").forEach(i => b[i.dataset.cfg] = i.value); S.state.config = await api("PUT", "/api/config", b); S.state.owner = S.state.config.owner; S.papers = null; renderIdentity(); toast("Settings saved"); }),
   avatar: () => avatarModal(),
@@ -3082,7 +3093,7 @@ addEventListener("hashchange", () => {
   S.agents = S.state.agents; renderAgentDots(); renderIdentity();
   if (STATIC) { document.body.classList.add("static"); document.title = (STATIC.title() || "Studio"); STATIC.signin(); }
   else loadPet().catch(() => {});
-  if (S.state.avatar && !S.state.avatarIcon) loadImage(`/avatar.png?v=${S.state.avatar}`).then(uploadAvatarIcons).then(renderIdentity).catch(() => {});
+  if (S.state.avatar && !S.state.avatarIcon && !STATIC) loadImage(`/avatar.png?v=${S.state.avatar}`).then(uploadAvatarIcons).then(renderIdentity).catch(() => {});
   await loadProjects();
   lastRoute = location.hash;
   route();

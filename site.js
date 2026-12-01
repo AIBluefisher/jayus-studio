@@ -79,7 +79,7 @@
     if (method !== "GET") throw bad(405, "This is the published, read-only copy of the studio.");
     const u = new URL(url, location.href), p = u.pathname.replace(/^.*?\/api\//, "/api/");
     let m;
-    if (p === "/api/state") return { owner: SITE.studioOwner || SITE.owner || "", config: { owner: SITE.studioOwner || "" }, agents: { list: [], default: "" }, modes: {}, avatar: null, avatarIcon: null, proposalTemplate: "" };
+    if (p === "/api/state") return { owner: SITE.studioOwner || SITE.owner || "", config: { owner: SITE.studioOwner || "" }, agents: { list: [], default: "" }, modes: {}, avatar: SITE.avatar || null, avatarIcon: !!SITE.avatarIcon, proposalTemplate: "" };
     if (p === "/api/projects") return DB.projects;
     if ((m = p.match(/^\/api\/projects\/([^/]+)\/materials$/))) return DB.materials[m[1]] || [];
     if ((m = p.match(/^\/api\/projects\/([^/]+)\/materials\/([^/]+)$/))) {
