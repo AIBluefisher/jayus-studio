@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Studio</title>
+<link rel="stylesheet" href="viewer.css">
+<script>window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "global" }, startup: { typeset: false } };</script>
+<script src="markdown.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/"><span class="logo">J</span><span id="siteTitle">Studio</span></a>
+  <div class="who" id="who"></div>
+</header>
+<main id="view"></main>
+<dialog id="connect">
+  <form method="dialog" class="dlg">
+    <h2>Connect GitHub</h2>
+    <p>Private materials live in a private GitHub repository. If its owner has shared it with you, a GitHub token lets this page read it. GitHub checks your access; the token is sent only to <code>api.github.com</code>.</p>
+    <ol>
+      <li><a id="tokLink" target="_blank" rel="noopener">Create a classic token</a> with the <b>repo</b> scope and a short expiry (GitHub has no narrower option for repositories shared with you).</li>
+      <li>Accept the invitation to the private repository, if you have not yet.</li>
+      <li>Paste the token here.</li>
+    </ol>
+    <input id="tok" type="password" placeholder="ghp_…" autocomplete="off" spellcheck="false">
+    <label class="rem"><input type="checkbox" id="remember"> Remember on this device (otherwise until this tab closes)</label>
+    <p class="err" id="tokErr"></p>
+    <div class="acts"><button value="cancel" class="btn">Cancel</button><button id="tokGo" value="default" class="btn primary">Connect</button></div>
+  </form>
+</dialog>
+<div id="zoom" hidden><img alt=""></div>
+<script src="viewer.js"></script>
+</body>
+</html>
