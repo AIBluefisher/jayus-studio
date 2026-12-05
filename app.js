@@ -755,13 +755,16 @@ const toolbar = () => `<button class="tb" data-act="md" data-md="h2" title="Head
 
 // a project has one deck: a linked deck folder when it has one, otherwise the deck made from project data
 function tabSlides(p) {
-  const deck = p.deck, ln = (p.decks || [])[0];
+  const langs = ["en", ...Object.keys(p.deckI18n || {})], cur = (S.deckLang || {})[p.id] || "en";
+  const deck = cur !== "en" && p.deckI18n && p.deckI18n[cur] ? p.deckI18n[cur] : p.deck, ln = (p.decks || [])[0];
   const one = ln ? { url: `/ext/${p.id}/0/index.html`, title: ln.title || p.name, meta: `Your deck folder · <span class="mono" title="${esc(ln.path)}">${esc(ln.path.replace(/^\/Users\/[^/]+/, "~"))}</span>` }
     : deck ? { url: AU(deck.url), title: p.name, meta: `Made from project data · ${deck.slides} slides · ${ago(deck.at)}` } : null;
   ptab().innerHTML = `<div class="card stack"><div class="row between"><p class="eyebrow">Slides</p>
       <div class="row">${one ? `<button class="btn sm primary" data-act="present" data-url="${one.url}">▶ Present</button><a class="btn sm" href="${one.url}" target="_blank">Open ↗</a>` : ""}
         ${ln ? `<button class="btn sm" data-act="deck-unlink" data-i="0" title="Stop using this folder (the folder is kept); the project then uses a deck made from its data">Unlink folder</button>`
           : `<button class="btn sm${one ? "" : " primary"}" data-act="p-slides" title="Rebuild the deck from the project's proposal, parts and updates">⚡ ${deck ? "Update" : "Make"} from project data</button><button class="btn sm" data-act="deck-scan" title="Use a deck folder found in the project folders instead">⌕ Find a deck folder</button><button class="btn sm" data-act="deck-link" title="Use a deck folder instead">＋ Use a deck folder</button>`}</div></div>
+    ${!ln && langs.length > 1 ? `<div class="seg deck-ver" role="tablist" style="align-self:flex-start;width:fit-content">${langs.map(l => `<button class="${l === cur ? "on" : ""}" data-act="deck-lang" data-lang="${l}">${esc(LANG_NAMES[l] || l)}</button>`).join("")}</div>` : ""}
+    ${ln ? "" : `<label class="row tiny muted" style="gap:6px;width:auto" title="The “Where each part stands” slides after the title"><input type="checkbox" data-ch="deck-overview"${p.deckOptions && p.deckOptions.overview === false ? "" : " checked"}> Progress overview slides</label>`}
     ${one ? `<div class="thumb card flat" data-act="present" data-url="${one.url}" style="max-width:860px"><iframe src="${one.url}" tabindex="-1" loading="lazy"></iframe><div class="play"><span>▶</span></div></div>
       <div class="tiny muted">${one.meta}</div>` : `<div class="empty"><b>No slides yet</b>Make them from the project data, or use a deck folder you already have.</div>`}</div>`;
   fitThumbs();
@@ -1325,6 +1328,7 @@ async function viewReader(type, id, bmId, opts) {
   startReaderSync();
 }
 function scrollViewTo(el, offset = 0) {
+  tblReveal(el);   // a target inside a paged table: turn to its page first
   const v = view(); const top = el.getBoundingClientRect().top - v.getBoundingClientRect().top + v.scrollTop - offset;
   v.scrollTo({ top: Math.max(0, top), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
@@ -1642,9 +1646,9 @@ async function viewSlides() {
   const RANK = { linked: 0, instant: 1, designed: 2, blog: 3, other: 4 };
   const groups = new Map();
   for (const d of S.decks) { const k = d.owner ? d.owner.type + ":" + d.owner.id : "deck:" + d.name; groups.set(k, [...(groups.get(k) || []), d]); }
-  const cards = [...groups.values()].map(list => list.sort((a, b) => RANK[a.kind] - RANK[b.kind] || (b.updated || "").localeCompare(a.updated || "")))
+  const cards = [...groups.values()].map(list => list.sort((a, b) => RANK[a.kind] - RANK[b.kind] || (a.owner && a.owner.type === "project" && a.owner.lang ? (a.owner.lang === "en" ? -1 : b.owner.lang === "en" ? 1 : 0) : 0) || (b.updated || "").localeCompare(a.updated || "")))
     .sort((a, b) => (b[0].updated || "").localeCompare(a[0].updated || ""));
-  const label = d => d.kind === "blog" ? (LANG_NAMES[d.owner.lang] || "Deck") : KIND[d.kind] || "Deck";
+  const label = d => d.owner && d.owner.lang ? (LANG_NAMES[d.owner.lang] || d.owner.lang) : d.kind === "blog" ? "Deck" : KIND[d.kind] || "Deck";
   S.deckSel = S.deckSel || {};
   const card = (list, gi) => {
     const d = list.find(x => x.name === S.deckSel[gi]) || list[0]; const o = d.owner;
@@ -2073,8 +2077,9 @@ async function viewSettings() {
       <label class="f">Projects root (default agent folder)<input type="text" data-cfg="projectsRoot" value="${esc(cfg.projectsRoot)}" class="mono"></label>
     </div><div class="row end"><span class="unsaved" hidden>● Unsaved changes</span><button class="btn primary" data-act="cfg-save">Save settings</button></div></div>
   <div class="card stack" id="pubCard" style="margin-top:18px"></div>
+  <div class="card stack" id="filesCard" style="margin-top:18px"></div>
   <div class="card stack" id="petCard" style="margin-top:18px"></div>`;
-  renderPublishCard();
+  renderPublishCard(); renderFilesCard();
   const mark = e => { const card = e.target.closest("[data-settings]"); if (!card || e.target.closest("#petCard")) return; S.settingsDirty.add(card.dataset.settings); const u = $(".unsaved", card); if (u) u.hidden = false; };
   if (!view()._settingsMark) { view()._settingsMark = true; view().addEventListener("input", e => location.hash.startsWith("#/settings") && mark(e)); view().addEventListener("change", e => location.hash.startsWith("#/settings") && mark(e)); }
 }
@@ -2107,6 +2112,54 @@ async function renderViewers(data) {
     <div class="row">${data.list.map(u => chip(u)).join("")}${data.invited.map(u => chip(u, 1)).join("")}${!data.list.length && !data.invited.length ? `<span class="tiny muted">Only you.</span>` : ""}</div>
     <div class="row"><input type="text" id="pubLogin" placeholder="GitHub username" class="mono" style="width:220px"><button class="btn sm" data-act="pub-share">Share</button>
       <span class="tiny muted">They get a GitHub invitation, then use “Connect GitHub” on the site.</span></div>`;
+}
+
+// ---------------------------------------------------------------- files: every publishable item and who can see it
+const FILE_TYPES = { all: "All", material: "Materials", note: "Notes", blog: "Blog posts", deck: "Slides" };
+const FILE_ICO = { material: "▤", note: "✎", blog: "✐", deck: "▶" };
+const fileHref = x => x.type === "material" ? `#/material/${x.pid}/${x.id.split("~")[1]}` : x.type === "note" ? `#/read/note/${x.id}` : x.type === "blog" ? `#/read/blog/${x.id}`
+  : x.pid ? `#/project/${x.pid}/slides` : "#/slides";
+async function renderFilesCard(reload = true) {
+  const el = $("#filesCard"); if (!el) return;
+  const F = S.files = S.files || { type: "all", level: "any", q: "", sel: new Set() };
+  if (reload || !F.items) {
+    if (!F.items) el.innerHTML = `<p class="eyebrow">Files</p><p class="tiny muted">Loading…</p>`;
+    try { const r = await api("GET", "/api/publish/files"); F.items = r.items; F.rest = r.rest; await loadPubVis(); }
+    catch (e) { el.innerHTML = `<p class="eyebrow">Files</p><p class="tiny">${esc(e.message)}</p>`; return; }
+    const keys = new Set(F.items.map(x => x.key)); for (const k of [...F.sel]) if (!keys.has(k)) F.sel.delete(k);
+  }
+  const q = F.q.trim().toLowerCase();
+  const shown = F.items.filter(x => (F.type === "all" || x.type === F.type) && (F.level === "any" || x.level === F.level)
+    && (!q || `${x.name} ${x.group}`.toLowerCase().includes(q)));
+  const count = lv => F.items.filter(x => (F.type === "all" || x.type === F.type) && (lv === "any" || x.level === lv)).length;
+  const groups = {}; for (const x of shown) (groups[`${FILE_TYPES[x.type]} · ${x.group}`] = groups[`${FILE_TYPES[x.type]} · ${x.group}`] || []).push(x);
+  const order = ["material", "deck", "note", "blog"];
+  const gkeys = Object.keys(groups).sort((a, b) => order.indexOf(groups[a][0].type) - order.indexOf(groups[b][0].type) || a.localeCompare(b));
+  const allSel = shown.length && shown.every(x => F.sel.has(x.key));
+  const row = x => `<tr data-key="${esc(x.key)}"${F.sel.has(x.key) ? ' class="sel"' : ""}>
+    <td><input type="checkbox" data-ch="file-pick"${F.sel.has(x.key) ? " checked" : ""} aria-label="Select"></td>
+    <td class="fl-name"><span class="fl-ico">${FILE_ICO[x.type]}</span><a href="${fileHref(x)}">${esc(x.name || "Untitled")}</a>${x.lang ? ` <span class="chip gray sm">${x.lang === "en" ? "English" : x.lang === "zh" ? "中文" : esc(x.lang)}</span>` : ""}${x.slides ? ` <span class="tiny muted">${x.slides} slides</span>` : ""}</td>
+    <td class="tiny muted nowrap">${esc(fmtDay(x.updated))}</td>
+    <td class="nowrap"><select class="vis-sel ${x.level}" data-ch="file-vis" title="${VIS_TIP}">${visOptions(x.level)}</select>
+      ${x.follows ? `<div class="tiny muted">follows the English deck</div>` : !x.explicit && x.level === "me" ? `<div class="tiny muted">by default</div>` : ""}</td></tr>`;
+  el.innerHTML = `<div class="row between"><p class="eyebrow" title="Everything the studio can publish, and who can see it once published">Files</p>
+      <span class="tiny muted">Changes take effect at the next publish.</span></div>
+    <div class="row fl-bar">
+      <div class="seg">${Object.entries(FILE_TYPES).map(([k, v]) => `<button data-act="files-type" data-v="${k}" class="${F.type === k ? "on" : ""}">${v}</button>`).join("")}</div>
+      <div class="seg">${[["any", "Any"], ...Object.entries(VIS).filter(([k]) => k !== "unpublished").map(([k, v]) => [k, `${v.ico} ${v.label}`]), ["unpublished", "Not published"]].map(([k, v]) => `<button data-act="files-level" data-v="${k}" class="${F.level === k ? "on" : ""}">${v} <span class="muted">${count(k)}</span></button>`).join("")}</div>
+      <input type="search" class="grow" placeholder="Search files…" value="${esc(F.q)}" data-ch="files-q" style="max-width:260px">
+    </div>
+    <div class="row fl-bulk"${F.sel.size ? "" : " hidden"}><b>${F.sel.size} selected</b>
+      <span class="tiny muted">Set to</span>${Object.entries(VIS).map(([k, v]) => `<button class="btn sm" data-act="files-set" data-v="${k}">${v.ico ? v.ico + " " : ""}${v.label}</button>`).join("")}
+      <button class="btn sm ghost" data-act="files-clear">Clear</button></div>
+    ${shown.length ? `<div class="table-wrap fl-wrap"><table class="agents-t files-t"><thead><tr><th><input type="checkbox" data-ch="file-pick-all"${allSel ? " checked" : ""} aria-label="Select all shown"></th><th>Name</th><th>Updated</th><th>Visibility</th></tr></thead>
+      <tbody>${gkeys.map(g => `<tr class="fl-group"><td colspan="4">${esc(g)} <span class="muted">${groups[g].length}</span></td></tr>${groups[g].map(row).join("")}`).join("")}</tbody></table></div>`
+      : `<p class="tiny muted">No files match.</p>`}`;
+}
+async function setFilesVis(keys, level) {
+  await api("PUT", "/api/publish/vis", keys.length === 1 ? { key: keys[0], visibility: level } : { keys, visibility: level });
+  await renderFilesCard(); renderPublishCard();
+  toast(`${keys.length === 1 ? "" : keys.length + " files: "}${VIS[level].label} · takes effect at the next publish`);
 }
 
 // ---------------------------------------------------------------- studio cat (setup)
@@ -2392,7 +2445,53 @@ const tableEdges = w => {
 };
 const tableRO = new ResizeObserver(es => es.forEach(e => { const w = e.target.closest(".table-wrap"); if (w) tableEdges(w); }));
 const watchTables = root => (root.matches?.(".prose .table-wrap") ? [root] : [...(root.querySelectorAll?.(".prose .table-wrap") || [])])
-  .forEach(w => { if (w._watched) return; w._watched = true; tableRO.observe(w); if (w.firstElementChild) tableRO.observe(w.firstElementChild); tableEdges(w); });
+  .forEach(w => { if (w._watched) return; w._watched = true; tableRO.observe(w); if (w.firstElementChild) tableRO.observe(w.firstElementChild); tableEdges(w); paginateTable(w); });
+
+// ---------------------------------------------------------------- long tables
+// A rendered table with more than TBL_MIN (15) body rows gets a pager under it: a row filter, previous / next, and a
+// rows-per-page choice (remembered). Rows off the current page get [hidden]; printing shows them all (app.css).
+// tblReveal(el) turns to the page that holds el, so bookmark, highlight and outline jumps still land.
+const TBL_MIN = 15, TBL_SIZES = [10, 25, 50, 100, 0];   // 0 = all rows; tables over TBL_MIN rows are paged
+function paginateTable(w) {
+  const tb = w.querySelector(":scope > table > tbody"); if (!tb || w._pg) return;
+  const rows = [...tb.rows]; if (rows.length <= TBL_MIN) return;
+  const raw = localStorage.getItem("jayus-tbl-size"), saved = raw === null ? NaN : +raw;   // nothing saved -> first size, not "all"
+  const pg = w._pg = { rows, page: 0, size: TBL_SIZES.includes(saved) ? saved : TBL_SIZES[0], q: "", match: rows };
+  const bar = document.createElement("div"); bar.className = "tbl-pager";
+  bar.innerHTML = `<input type="search" class="tbl-q" placeholder="Filter ${rows.length} rows…" aria-label="Filter table rows">
+    <span class="tbl-nav"><button type="button" class="icon-btn sm tbl-prev" aria-label="Previous page">‹</button><span class="tbl-info" aria-live="polite"></span><button type="button" class="icon-btn sm tbl-next" aria-label="Next page">›</button></span>
+    <select class="tbl-size" aria-label="Rows per page">${TBL_SIZES.map(n => `<option value="${n}"${n === pg.size ? " selected" : ""}>${n ? n + " / page" : "All rows"}</option>`).join("")}</select>`;
+  w.after(bar);
+  const $q = bar.querySelector(".tbl-q"), $info = bar.querySelector(".tbl-info"), $prev = bar.querySelector(".tbl-prev"), $next = bar.querySelector(".tbl-next");
+  const pages = () => pg.size ? Math.max(1, Math.ceil(pg.match.length / pg.size)) : 1;
+  pg.render = () => {
+    pg.page = Math.min(Math.max(0, pg.page), pages() - 1);
+    const a = pg.size ? pg.page * pg.size : 0, b = pg.size ? Math.min(a + pg.size, pg.match.length) : pg.match.length;
+    const on = new Set(pg.match.slice(a, b));
+    for (const r of rows) r.hidden = !on.has(r);
+    const n = pg.match.length, of = pg.q ? `${n} matches (${rows.length} rows)` : `${rows.length} rows`;
+    $info.textContent = n ? (pages() > 1 ? `Page ${pg.page + 1} / ${pages()} · ${a + 1}–${b} of ${of}` : of) : "No rows match";
+    $prev.disabled = pg.page === 0; $next.disabled = pg.page >= pages() - 1;
+    tableEdges(w);
+  };
+  const turn = d => { pg.page += d; pg.render(); const r = w.getBoundingClientRect(); if (r.top < 0) scrollViewTo(w, 72); };
+  $prev.addEventListener("click", () => turn(-1));
+  $next.addEventListener("click", () => turn(1));
+  bar.querySelector(".tbl-size").addEventListener("change", e => { pg.size = +e.target.value; localStorage.setItem("jayus-tbl-size", pg.size); pg.page = 0; pg.render(); });
+  let t;
+  $q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => {
+    pg.q = $q.value.trim().toLowerCase();
+    pg.match = pg.q ? rows.filter(r => r.textContent.toLowerCase().includes(pg.q)) : rows;
+    pg.page = 0; pg.render();
+  }, 120); });
+  pg.render();
+}
+function tblReveal(el) {
+  const tr = el?.closest?.("tr"); const w = tr?.closest(".table-wrap"); const pg = w?._pg;
+  if (!pg || !tr.hidden) return;
+  if (!pg.match.includes(tr)) { pg.q = ""; pg.match = pg.rows; const q = w.nextElementSibling?.querySelector(".tbl-q"); if (q) q.value = ""; }
+  pg.page = pg.size ? Math.floor(pg.match.indexOf(tr) / pg.size) : 0; pg.render();
+}
 new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && watchTables(n)))).observe(document.body, { childList: true, subtree: true });
 watchTables(document.body);
 document.addEventListener("scroll", e => { const w = e.target; if (w.classList?.contains("table-wrap")) tableEdges(w); }, { capture: true, passive: true });
@@ -2455,7 +2554,7 @@ const A = {
     try { await flushProject(p); const d = await api("POST", `/api/projects/${p.id}/slides`); p.deck = { url: d.url, at: new Date().toISOString(), slides: d.slides }; present(d.url); }
     catch (e) { closePresenter(); throw e; }
   }),
-  "p-slides": guard(async () => { const p = getP(view().dataset.pid); await flushProject(p); const d = await api("POST", `/api/projects/${p.id}/slides`); p.deck = { url: d.url, at: new Date().toISOString(), slides: d.slides }; toast(`Deck ready · ${d.slides} slides`); tabSlides(p); }),
+  "p-slides": guard(async () => { const p = getP(view().dataset.pid); await flushProject(p); const d = await api("POST", `/api/projects/${p.id}/slides`); p.deck = { url: d.url, at: new Date().toISOString(), slides: d.slides }; p.deckI18n = d.i18n || {}; toast(`Deck ready · ${d.slides} slides${Object.keys(p.deckI18n).length ? " · " + Object.keys(p.deckI18n).map(l => LANG_NAMES[l] || l).join(", ") + " too" : ""}`); tabSlides(p); }),
   "p-slides-agent": guard(async () => {
     const p = getP(view().dataset.pid); await flushProject(p);
     const r = await api("POST", `/api/projects/${p.id}/slides-agent`, { agent: $("#slideAgent").value, instructions: $("#slideInstr").value });
@@ -2577,6 +2676,7 @@ const A = {
   }),
 
   // decks, jobs, chats, skills
+  "deck-lang": el => { const p = getP(view().dataset.pid); S.deckLang = { ...(S.deckLang || {}), [p.id]: el.dataset.lang }; tabSlides(p); },
   "deck-ver": el => { S.deckSel[el.dataset.gi] = el.dataset.name; viewSlides(); },
   "deck-del": guard(async el => { if (!(await confirmBox("Delete this deck folder?"))) return; await api("DELETE", "/api/decks/" + el.dataset.name); viewSlides(); }),
   "job-open": async el => { const j = await api("GET", "/api/jobs/" + el.dataset.id); jobModal(j.id, j.title); },
@@ -2662,6 +2762,12 @@ const A = {
   }),
   "agent-del": guard(async el => { const cur = readAgentTable(); cur.list.splice(+el.closest("tr").dataset.i, 1); S.agents = await api("PUT", "/api/agents", cur); renderAgentDots(); viewSettings(); }),
   "agent-test": guard(async el => { const r = await api("POST", `/api/agents/${el.dataset.id}/test`); jobModal(r.jobId, "Test: " + agentName(el.dataset.id)); }),
+  "files-type": el => { S.files.type = el.dataset.v; renderFilesCard(false); },
+  "files-level": el => { S.files.level = el.dataset.v; renderFilesCard(false); },
+  "files-clear": () => { S.files.sel.clear(); renderFilesCard(false); },
+  "files-set": guard(async el => { const keys = [...S.files.sel]; if (!keys.length) return;
+    if (el.dataset.v === "public" && !(await confirmBox(`Make ${keys.length} file${keys.length === 1 ? "" : "s"} public? Anyone on the internet will be able to read ${keys.length === 1 ? "it" : "them"} after the next publish.`, "Make public", false))) return;
+    await setFilesVis(keys, el.dataset.v); S.files.sel.clear(); renderFilesCard(false); }),
   "pub-save": guard(async () => { const b = {}; $$("[data-pub]").forEach(i => b[i.dataset.pub] = i.value); await api("PUT", "/api/publish", b); toast("Publishing settings saved"); renderPublishCard(); }),
   "pub-run": guard(async el => {
     const b = {}; $$("[data-pub]").forEach(i => b[i.dataset.pub] = i.value); await api("PUT", "/api/publish", b);
@@ -2874,7 +2980,7 @@ document.addEventListener("click", e => {
   e.preventDefault();
   const id = decodeURIComponent(a.getAttribute("href").slice(1)); const box = a.closest(".prose");
   const t = box.querySelector("#" + CSS.escape(id)) || box.querySelector("#h-" + CSS.escape(id));
-  if (t) (box.closest("#view") ? scrollViewTo(t, 16) : t.scrollIntoView({ behavior: "smooth", block: "start" }));
+  if (t) (box.closest("#view") ? scrollViewTo(t, 16) : (tblReveal(t), t.scrollIntoView({ behavior: "smooth", block: "start" })));
 }, true);
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]");
@@ -2932,6 +3038,12 @@ const C = {
     if (m.kind === "html") saveMat(m, 900).then(r => r && reloadPage());
     else { saveMat(m); $("#matPrev").innerHTML = mdM(el.value, pid, m.id); clearTimeout(C.t); C.t = setTimeout(() => typeset($("#matPrev")), 500); }
   },
+  "file-vis": guard(async el => { const x = S.files.items.find(i => i.key === el.closest("tr").dataset.key); if (!x) return;
+    if (el.value === "public" && !(await confirmBox(`Make “${esc(x.name)}” public? Anyone on the internet will be able to read it after the next publish.`, "Make public", false))) { el.value = x.level; return; }
+    await setFilesVis([x.key], el.value); }),
+  "file-pick": el => { const k = el.closest("tr").dataset.key; el.checked ? S.files.sel.add(k) : S.files.sel.delete(k); renderFilesCard(false); },
+  "file-pick-all": el => { const shown = $$("#filesCard tbody tr[data-key]").map(tr => tr.dataset.key); shown.forEach(k => el.checked ? S.files.sel.add(k) : S.files.sel.delete(k)); renderFilesCard(false); },
+  "files-q": (el, e) => { if (e && e.isComposing) return; S.files.q = el.value; clearTimeout(C.fq); C.fq = setTimeout(() => { renderFilesCard(false); const i = $('[data-ch="files-q"]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); },
   "pub-vis": guard(async el => {
     const r = await api("PUT", "/api/publish/vis", { key: el.dataset.key, visibility: el.value });
     if (S.pubVis) S.pubVis.vis[r.key] = r.visibility; el.className = "vis-sel " + r.visibility;
@@ -2947,6 +3059,7 @@ const C = {
     const r = await api("PUT", `/api/projects/${pid}/materials/${S.mat.id}`, { name: el.value.trim() }); S.mat.name = r.name; await loadMats(pid);
     crumbs(`<a href="#/projects">Projects</a>`, `<a href="#/project/${pid}">${esc(getP(pid).name)}</a>`, esc(r.name));
   }),
+  "deck-overview": guard(async el => { const p = getP(view().dataset.pid); p.deckOptions = { ...(p.deckOptions || {}), overview: el.checked }; await saveP(p, 0); toast("Takes effect when you update the deck"); }),
   "psec-add": el => { if (!el.value) return; const p = getP(view().dataset.pid); p.paperSections = [...new Set([...(p.paperSections || []), el.value])]; saveP(p, 0).then(() => tabSettings(p)); },
   pq: el => { S.pq = el.value; S.pg.page = 1; renderPaperList(); },
   "pet-enabled": guard(async el => { await savePet({ enabled: el.checked }); }),
@@ -2983,7 +3096,7 @@ const C = {
   }),
   "chat-cwd": guard(async el => { await api("PATCH", "/api/chats/" + el.closest("[data-chat]").dataset.chat, { cwd: el.value }); }),
 };
-const INPUT_LIVE = new Set(["note-content", "note-title", "nq", "part-progress", "prop-content", "mat-content", "pq", "blog-content", "blog-f", "qa-search", "pet-scale", "pet-ground"]);
+const INPUT_LIVE = new Set(["note-content", "note-title", "nq", "part-progress", "prop-content", "mat-content", "pq", "blog-content", "blog-f", "qa-search", "pet-scale", "pet-ground", "files-q"]);
 document.addEventListener("compositionend", e => { const el = e.target.closest && e.target.closest('[data-ch="qa-search"]'); if (el) C["qa-search"](el); });
 document.addEventListener("input", e => { const el = e.target.closest("[data-ch]"); if (el && INPUT_LIVE.has(el.dataset.ch) && C[el.dataset.ch]) C[el.dataset.ch](el, e); });
 document.addEventListener("change", e => {

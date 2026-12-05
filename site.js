@@ -32,7 +32,21 @@
     const r = await fetch("https://api.github.com/user", { headers: { Authorization: "Bearer " + token(), Accept: "application/vnd.github+json" }, cache: "no-store" });
     if (r.status === 401) throw bad(401, "The token was rejected (expired or mistyped).");
     if (!r.ok) throw bad(r.status, "GitHub said " + r.status);
-    return r.json();
+    const u = await r.json(); u.scopes = r.headers.get("X-OAuth-Scopes"); return u;
+  }
+  // why a signed-in visitor may still not see Shared items, in words they can act on
+  const FINE_GRAINED = "Fine-grained tokens (github_pat_…) can't read repositories you were added to. Create a classic token with the repo scope instead.";
+  function tokenProblem(u) {
+    if (token().startsWith("github_pat_")) return FINE_GRAINED;
+    if (u.scopes != null && !u.scopes.split(/,\s*/).includes("repo")) return "This token has no repo scope, so it can't read private repositories. Create a classic token and tick repo.";
+    return "";
+  }
+  // private files: straight from the GitHub API with the visitor's token (no service worker needed for data);
+  // the service worker is still used for images, web pages and decks shown in <img> / <iframe>
+  function fetchFile(url) {
+    const m = url.startsWith(ROOT + "_p/") && url.slice(ROOT.length + 3).match(/^([^/]+)\/(.*)$/);
+    if (!m || !token()) return fetch(url, { cache: "no-store" });
+    return fetch(`https://api.github.com/repos/${SITE.owner}/${m[1]}/contents/${m[2]}`, { headers: { Authorization: "Bearer " + token(), Accept: "application/vnd.github.raw", "X-GitHub-Api-Version": "2022-11-28" }, cache: "no-store" });
   }
 
   // ---------------------------------------------------------------- data
@@ -47,6 +61,11 @@
     for (const n of db.notes.notes) { LEVEL.note[n.id] = lv; DB.notes.notes.push(n.cover && n.cover.startsWith("/") ? { ...n, cover: asset(n.cover) } : n); }
     for (const b of db.blogs) { LEVEL.blog[b.id] = lv; DB.blogs.push(b); }
     for (const d of db.decks) { LEVEL.deck[d.name] = lv; DB.decks.push({ ...d, url: base + `d/${enc(d.name)}/index.html` }); }
+    for (const d of db.decks) {
+      const o = d.owner, p = o && o.type === "project" && DB.projects.find(x => x.id === o.id); if (!p) continue;
+      const rec = { url: `/decks/${d.name}/index.html`, slides: d.slides, at: d.updated };
+      if (o.lang && o.lang !== "en") p.deckI18n = { ...(p.deckI18n || {}), [o.lang]: rec }; else p.deck = rec;
+    }
   }
   const ready = (async () => {
     SITE = await (await fetch("site.json", { cache: "no-store" })).json();
@@ -54,11 +73,19 @@
     merge(await (await fetch("db.json", { cache: "no-store" })).json(), "public");
     if (token()) {
       try { USER = await ghUser(); } catch (e) { AUTH_ERR = e.message; if (e.status === 401) { sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY); } }
-      if (USER && await swReady) for (const lv of ["private", "me"]) {
-        const repo = SITE.repos && SITE.repos[lv]; if (!repo) continue;
-        BASE[lv] = `${ROOT}_p/${repo}/`;
-        try { const r = await fetch(BASE[lv] + "db.json", { cache: "no-store" }); if (r.ok) merge(await r.json(), lv); else if (lv === "private" && r.status === 404) AUTH_ERR = "Nothing is shared with this account yet (or the invitation is not accepted)."; }
-        catch { /* not shared with this account */ }
+      if (USER) {
+        AUTH_ERR = tokenProblem(USER);
+        const sw = await Promise.race([swReady, new Promise(r => setTimeout(() => r(false), 5000))]);
+        let got = 0;
+        for (const lv of ["private", "me"]) {
+          const repo = SITE.repos && SITE.repos[lv]; if (!repo) continue;
+          BASE[lv] = `${ROOT}_p/${repo}/`;
+          try { const r = await fetchFile(BASE[lv] + "db.json"); if (r.ok) { merge(await r.json(), lv); got++; } }
+          catch { /* not shared with this account */ }
+        }
+        const shared = SITE.repos && SITE.repos.private;
+        if (!got && !AUTH_ERR) AUTH_ERR = `Signed in as ${USER.login}, but this account can't read the shared items yet. Accept the invitation at github.com/${SITE.owner}/${shared}/invitations (or ask ${SITE.owner} to add ${USER.login}), then reload.`;
+        if (got && !sw) AUTH_ERR = "This browser has no service worker here (private window?), so figures and slides in shared items can't load. Use a normal Chrome, Edge or Safari window.";
       }
     }
   })();
@@ -85,7 +112,7 @@
     if ((m = p.match(/^\/api\/projects\/([^/]+)\/materials\/([^/]+)$/))) {
       const x = (DB.materials[m[1]] || []).find(y => y.id === m[2]); if (!x) throw bad(404, "Not found");
       if (x.kind !== "md") return { ...x, pid: m[1], content: "" };
-      const r = await fetch(x.url, { cache: "no-store" }); if (!r.ok) throw bad(r.status, "Could not load this material");
+      const r = await fetchFile(x.url); if (!r.ok) throw bad(r.status, "Could not load this material");
       return { ...x, pid: m[1], content: await r.text() };
     }
     if (p === "/api/notes") {
@@ -94,7 +121,7 @@
     }
     if ((m = p.match(/^\/api\/notes\/([^/]+)$/))) {
       const lv = LEVEL.note[m[1]]; if (!lv) throw bad(404, "Not found");
-      const r = await fetch(BASE[lv] + `n/${m[1]}/item.json`, { cache: "no-store" }); if (!r.ok) throw bad(r.status, "Could not load this note");
+      const r = await fetchFile(BASE[lv] + `n/${m[1]}/item.json`); if (!r.ok) throw bad(r.status, "Could not load this note");
       return r.json();
     }
     if (p === "/api/blogs") return DB.blogs;
@@ -121,7 +148,8 @@
     const foot = document.querySelector(".side-foot"); if (!foot) return;
     const box = document.createElement("div"); box.className = "site-auth";
     box.innerHTML = USER ? `<span class="tiny muted" title="Signed in to GitHub">${esc(USER.login)}</span><button class="btn sm ghost" data-site="out">Disconnect</button>`
-      : `<button class="btn sm" data-site="in" title="See private items shared with you">🔒 Connect GitHub</button>`;
+        + (AUTH_ERR ? `<p class="site-auth-err tiny">${esc(AUTH_ERR)}</p>` : "")
+      : `<button class="btn sm primary" data-site="in" title="See items shared with you: needs a GitHub token">🔒 Connect GitHub</button>`;
     foot.before(box);
     box.addEventListener("click", e => {
       const t = e.target.closest("[data-site]"); if (!t) return;
@@ -135,7 +163,7 @@
     const wrap = document.getElementById("modal");
     wrap.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="Connect GitHub"><div class="modal-h"><h3>Connect GitHub</h3><button class="icon-btn" id="siteX" aria-label="Close">✕</button></div><div class="modal-b">
       <p class="small muted">Private items live in private GitHub repositories. If the owner shared them with you (or you are the owner), a GitHub token lets this page read them. GitHub checks your access; the token is sent only to <span class="mono">api.github.com</span>.</p>
-      <ol class="small muted"><li><a href="https://github.com/settings/tokens/new?scopes=repo&description=${encodeURIComponent((SITE.title || "Studio") + " viewer")}" target="_blank" rel="noopener">Create a classic token</a> with the <b>repo</b> scope and a short expiry.</li><li>Accept the invitation to the private repository, if you have one.</li><li>Paste the token here.</li></ol>
+      <ol class="small muted"><li><a href="https://github.com/settings/tokens/new?scopes=repo&description=${encodeURIComponent((SITE.title || "Studio") + " viewer")}" target="_blank" rel="noopener">Create a classic token</a> with the <b>repo</b> scope and a short expiry. Signing in on github.com is not enough, and fine-grained tokens (github_pat_…) don't work.</li><li>Accept the invitation to the private repository (github.com/${esc(SITE.owner || "")}/${esc((SITE.repos || {}).private || "")}/invitations), if you have one.</li><li>Paste the token here.</li></ol>
       <input type="password" id="siteTok" placeholder="ghp_…" class="mono" autocomplete="off" spellcheck="false" style="width:100%">
       <label class="row small muted" style="margin-top:8px"><input type="checkbox" id="siteRemember"> Remember on this device (otherwise until this tab closes)</label>
       <p class="small" id="siteErr" style="color:var(--rose);min-height:1em"></p></div>
@@ -147,10 +175,11 @@
     wrap.onclick = e => { if (e.target === wrap) close(); };
     wrap.querySelector("#siteGo").onclick = async () => {
       const t = wrap.querySelector("#siteTok").value.trim(); if (!t) return;
+      if (t.startsWith("github_pat_")) { wrap.querySelector("#siteErr").textContent = FINE_GRAINED; return; }
       const store = wrap.querySelector("#siteRemember").checked ? localStorage : sessionStorage;
       sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY); store.setItem(TOKEN_KEY, t);
       wrap.querySelector("#siteErr").textContent = "Checking…";
-      try { await ghUser(); tellWorker(); location.reload(); }
+      try { const u = await ghUser(); const why = tokenProblem(u); if (why) { store.removeItem(TOKEN_KEY); wrap.querySelector("#siteErr").textContent = why; return; } tellWorker(); location.reload(); }
       catch (e) { store.removeItem(TOKEN_KEY); wrap.querySelector("#siteErr").textContent = e.message; }
     };
     setTimeout(() => wrap.querySelector("#siteTok").focus(), 50);
