@@ -2104,15 +2104,62 @@ async function renderPublishCard() {
     <div class="stack" id="pubViewers"><p class="eyebrow" title="People who can read Shared items: read-only collaborators on the shared repo">Shared with</p><p class="tiny muted">${st.gh.ok && c.owner ? "Loading…" : "Publish once to create the repos."}</p></div>`;
   if (st.gh.ok && c.owner) renderViewers();
 }
-async function renderViewers(data) {
+// groups: who can read which Shared items. Each group is a private repo; its collaborators are its members.
+async function loadGroups() { try { S.groups = await api("GET", "/api/publish/groups"); } catch { S.groups = S.groups || [{ id: "general", name: "General", builtin: true, list: [], invited: [] }]; } return S.groups; }
+const groupName = id => ((S.groups || []).find(g => g.id === id) || { name: id }).name;
+async function renderViewers(refetch = true) {
   const el = $("#pubViewers"); if (!el) return;
-  try { data = data || await api("GET", "/api/publish/viewers"); } catch (e) { el.innerHTML = `<p class="eyebrow">Shared with</p><p class="tiny muted">${esc(e.message)}</p>`; return; }
-  const chip = (u, pending) => `<span class="chip ${pending ? "gray" : "solid"}" title="${pending ? "Invited: waiting for them to accept on GitHub" : "Can read private materials"}">${esc(u.login)}${pending ? " · invited" : ""}<button class="chip-x" data-act="pub-unshare" data-login="${esc(u.login)}" title="Remove access">✕</button></span>`;
-  el.innerHTML = `<p class="eyebrow" title="People who can read private materials: collaborators (read-only) on the private repo">Shared with</p>
-    <div class="row">${data.list.map(u => chip(u)).join("")}${data.invited.map(u => chip(u, 1)).join("")}${!data.list.length && !data.invited.length ? `<span class="tiny muted">Only you.</span>` : ""}</div>
-    <div class="row"><input type="text" id="pubLogin" placeholder="GitHub username" class="mono" style="width:220px"><button class="btn sm" data-act="pub-share">Share</button>
-      <span class="tiny muted">They get a GitHub invitation, then use “Connect GitHub” on the site.</span></div>`;
+  try { if (refetch || !S.groups) await loadGroups(); } catch (e) { el.innerHTML = `<p class="eyebrow">Groups</p><p class="tiny muted">${esc(e.message)}</p>`; return; }
+  const shared = (S.files && S.files.items || []).filter(x => x.level === "private");
+  // everyone in any group, with where they are: member, invited (not accepted yet) or not in it
+  const people = {};
+  for (const g of S.groups) {
+    for (const u of g.list) (people[u.login.toLowerCase()] = people[u.login.toLowerCase()] || { login: u.login, in: {} }).in[g.id] = "member";
+    for (const u of g.invited) if (u.login) (people[u.login.toLowerCase()] = people[u.login.toLowerCase()] || { login: u.login, in: {} }).in[g.id] = "invited";
+  }
+  const rows = Object.values(people).sort((a, b) => a.login.localeCompare(b.login, undefined, { sensitivity: "base" }));
+  const cell = (p, g) => { const st = p.in[g.id];
+    return `<td class="pp-c"><label title="${st === "invited" ? `Invited to ${esc(g.name)}: waiting for them to accept on GitHub` : st ? `In ${esc(g.name)}` : `Not in ${esc(g.name)}`}"><input type="checkbox" data-ch="grp-member" data-login="${esc(p.login)}" data-group="${esc(g.id)}"${st ? " checked" : ""}>${st === "invited" ? `<span class="tiny muted"> invited</span>` : ""}</label></td>`; };
+  el.innerHTML = `<div class="row between"><p class="eyebrow" title="Each Shared file goes to the groups you pick in Files below; a person sees the files of every group they are in">Groups</p>
+      <div class="row"><input type="text" id="grpName" placeholder="New group name" style="width:200px"><button class="btn sm" data-act="grp-add">＋ Group</button></div></div>
+    <p class="tiny muted">A Shared file is readable by the people in its groups only. A group can be a single person. Pick each file's groups in Files below.</p>
+    <div class="grp-list">${S.groups.map(g => {
+      const n = shared.filter(x => (x.groups || ["general"]).includes(g.id)).length, m = g.list.length + g.invited.length;
+      return `<div class="grp" data-group="${esc(g.id)}"><div class="row" style="gap:8px"><b>${esc(g.name)}</b><span class="tiny muted">${n} file${n === 1 ? "" : "s"} · ${m} ${m === 1 ? "person" : "people"}${g.builtin ? " · default" : ""}</span></div>
+        ${g.error ? `<span class="tiny" style="color:var(--rose)">${esc(g.error)}</span>` : ""}
+        ${grpWarn(g, n)}
+        ${g.builtin ? "" : `<div class="row" style="gap:4px"><button class="btn sm ghost" data-act="grp-rename">Rename</button><button class="btn sm ghost" data-act="grp-del" title="Remove the group: its people lose access to its files">Remove</button></div>`}</div>`; }).join("")}</div>
+    <p class="eyebrow" style="margin-top:6px" title="Tick the groups each person is in. To move someone, tick the new group and untick the old one, or use Move to">People</p>
+    ${rows.length ? `<div class="table-wrap"><table class="agents-t people-t"><thead><tr><th>Person</th>${S.groups.map(g => `<th class="pp-c">${esc(g.name)}</th>`).join("")}<th></th></tr></thead>
+      <tbody>${rows.map(p => `<tr data-login="${esc(p.login)}"><td class="mono">${esc(p.login)}</td>${S.groups.map(g => cell(p, g)).join("")}
+        <td class="pp-act">${S.groups.length > 1 ? `<select data-ch="grp-move" title="Put ${esc(p.login)} in this group only"><option value="">Move to…</option>${S.groups.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("")}</select>` : ""}
+          <button class="icon-btn sm" data-act="grp-forget" title="Remove ${esc(p.login)} from every group">${ico("trash")}</button></td></tr>`).join("")}</tbody></table></div>`
+      : `<span class="tiny muted">Nobody yet.</span>`}
+    <div class="row"><input type="text" class="mono" id="ppLogin" placeholder="GitHub username" style="width:200px"><span class="tiny muted">to</span>
+      <select id="ppGroup">${S.groups.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("")}</select><button class="btn sm" data-act="pub-share">Add person</button></div>
+    <span class="tiny muted">Adding someone to a group sends a GitHub invitation for that group; they accept it, then use “Connect GitHub” on the site. Leaving a group takes away only that group's files.</span>`;
 }
+// what still stands between a group's people and its files, in the order they'd hit it
+function grpWarn(g, files) {
+  const w = [], waiting = g.invited.length;
+  if (m(g) && !files) w.push(`No files yet: add ${esc(g.name)} to files in Files below.`);
+  if (!g.onSite && files) w.push("Not on the site yet: press Publish now.");
+  else if (g.pending && files) w.push("File changes not published yet: press Publish now.");
+  if (waiting) w.push(`${waiting} ${waiting === 1 ? "person hasn't" : "people haven't"} accepted the GitHub invitation yet: until then they can't see this group's files.`);
+  return w.length ? `<ul class="grp-warn">${w.map(x => `<li>${x}</li>`).join("")}</ul>` : "";
+}
+const m = g => g.list.length + g.invited.length;
+// add a person to a group; GitHub on a personal account can only give write access, so that is confirmed once
+async function joinGroup(login, group) {
+  try { await api("POST", "/api/publish/viewers", { login, group }); }
+  catch (e) {
+    if (e.status !== 409) throw e;
+    if (!S.writeOk) { if (!confirm(e.message + "\n\nShare with write access anyway?")) return false; S.writeOk = true; }
+    await api("POST", "/api/publish/viewers", { login, group, write: true });
+  }
+  return true;
+}
+const leaveGroup = (login, group) => api("DELETE", `/api/publish/viewers/${encodeURIComponent(login)}?group=${encodeURIComponent(group)}`);
 
 // ---------------------------------------------------------------- files: every publishable item and who can see it
 const FILE_TYPES = { all: "All", material: "Materials", note: "Notes", blog: "Blog posts", deck: "Slides" };
@@ -2124,9 +2171,10 @@ async function renderFilesCard(reload = true) {
   const F = S.files = S.files || { type: "all", level: "any", q: "", sel: new Set() };
   if (reload || !F.items) {
     if (!F.items) el.innerHTML = `<p class="eyebrow">Files</p><p class="tiny muted">Loading…</p>`;
-    try { const r = await api("GET", "/api/publish/files"); F.items = r.items; F.rest = r.rest; await loadPubVis(); }
+    try { const r = await api("GET", "/api/publish/files"); F.items = r.items; F.rest = r.rest; await loadPubVis(); if (!S.groups) await loadGroups(); }
     catch (e) { el.innerHTML = `<p class="eyebrow">Files</p><p class="tiny">${esc(e.message)}</p>`; return; }
     const keys = new Set(F.items.map(x => x.key)); for (const k of [...F.sel]) if (!keys.has(k)) F.sel.delete(k);
+    if ($("#pubViewers .grp-list")) renderViewers(false);   // file counts per group
   }
   const q = F.q.trim().toLowerCase();
   const shown = F.items.filter(x => (F.type === "all" || x.type === F.type) && (F.level === "any" || x.level === F.level)
@@ -2141,7 +2189,9 @@ async function renderFilesCard(reload = true) {
     <td class="fl-name"><span class="fl-ico">${FILE_ICO[x.type]}</span><a href="${fileHref(x)}">${esc(x.name || "Untitled")}</a>${x.lang ? ` <span class="chip gray sm">${x.lang === "en" ? "English" : x.lang === "zh" ? "中文" : esc(x.lang)}</span>` : ""}${x.slides ? ` <span class="tiny muted">${x.slides} slides</span>` : ""}</td>
     <td class="tiny muted nowrap">${esc(fmtDay(x.updated))}</td>
     <td class="nowrap"><select class="vis-sel ${x.level}" data-ch="file-vis" title="${VIS_TIP}">${visOptions(x.level)}</select>
-      ${x.follows ? `<div class="tiny muted">follows the English deck</div>` : !x.explicit && x.level === "me" ? `<div class="tiny muted">by default</div>` : ""}</td></tr>`;
+      ${x.follows ? `<div class="tiny muted">follows the English deck</div>` : !x.explicit && x.level === "me" ? `<div class="tiny muted">by default</div>` : ""}
+      ${x.level === "private" && !x.follows ? `<div class="fl-groups">${(x.groups || ["general"]).map(id => `<span class="chip sm">${esc(groupName(id))}${(x.groups || []).length > 1 ? `<button class="chip-x" data-act="file-ungroup" data-group="${esc(id)}" title="Stop sharing with ${esc(groupName(id))}">✕</button>` : ""}</span>`).join("")}
+        ${(S.groups || []).length > (x.groups || []).length ? `<select class="fl-addgrp" data-ch="file-group" title="Also share with a group"><option value="">＋ group</option>${(S.groups || []).filter(g => !(x.groups || []).includes(g.id)).map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("")}</select>` : ""}</div>` : ""}</td></tr>`;
   el.innerHTML = `<div class="row between"><p class="eyebrow" title="Everything the studio can publish, and who can see it once published">Files</p>
       <span class="tiny muted">Changes take effect at the next publish.</span></div>
     <div class="row fl-bar">
@@ -2151,6 +2201,7 @@ async function renderFilesCard(reload = true) {
     </div>
     <div class="row fl-bulk"${F.sel.size ? "" : " hidden"}><b>${F.sel.size} selected</b>
       <span class="tiny muted">Set to</span>${Object.entries(VIS).map(([k, v]) => `<button class="btn sm" data-act="files-set" data-v="${k}">${v.ico ? v.ico + " " : ""}${v.label}</button>`).join("")}
+      ${(S.groups || []).length > 1 ? `<select data-ch="files-group" title="Make the selected files Shared with this group only"><option value="">Share only with…</option>${S.groups.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("")}</select>` : ""}
       <button class="btn sm ghost" data-act="files-clear">Clear</button></div>
     ${shown.length ? `<div class="table-wrap fl-wrap"><table class="agents-t files-t"><thead><tr><th><input type="checkbox" data-ch="file-pick-all"${allSel ? " checked" : ""} aria-label="Select all shown"></th><th>Name</th><th>Updated</th><th>Visibility</th></tr></thead>
       <tbody>${gkeys.map(g => `<tr class="fl-group"><td colspan="4">${esc(g)} <span class="muted">${groups[g].length}</span></td></tr>${groups[g].map(row).join("")}`).join("")}</tbody></table></div>`
@@ -2776,17 +2827,23 @@ const A = {
     finally { renderPublishCard(); }
   }),
   "pub-share": guard(async () => {
-    const i = $("#pubLogin"); const login = i.value.trim().replace(/^@/, ""); if (!login) return;
-    let r;
-    try { r = await api("POST", "/api/publish/viewers", { login }); }
-    catch (e) {
-      if (e.status !== 409) throw e;
-      if (!confirm(e.message + "\n\nShare with write access anyway?")) return;
-      r = await api("POST", "/api/publish/viewers", { login, write: true });
-    }
-    renderViewers(r); i.value = ""; toast(`Invited ${login}: they need to accept the invitation on GitHub`);
+    const i = $("#ppLogin"), login = i.value.trim().replace(/^@/, ""), group = $("#ppGroup").value; if (!login) return i.focus();
+    if (!(await joinGroup(login, group))) return;
+    i.value = ""; await renderViewers(); toast(`Invited ${login} to ${groupName(group)}: they need to accept the invitation on GitHub`);
   }),
-  "pub-unshare": guard(async el => { if (!confirm(`Remove ${el.dataset.login}'s access to private materials?`)) return; renderViewers(await api("DELETE", `/api/publish/viewers/${encodeURIComponent(el.dataset.login)}`)); }),
+  "grp-forget": guard(async el => { const login = el.closest("tr").dataset.login;
+    if (!(await confirmBox(`Remove ${esc(login)} from every group? They lose access to all your Shared files.`, "Remove"))) return;
+    for (const g of S.groups) if ($(`tr[data-login="${CSS.escape(login)}"] input[data-group="${CSS.escape(g.id)}"]:checked`)) await leaveGroup(login, g.id);
+    await renderViewers(); toast(`${login} removed`); }),
+  "grp-add": guard(async () => { const i = $("#grpName"), name = i.value.trim(); if (!name) return i.focus();
+    const g = await api("POST", "/api/publish/groups", { name }); i.value = ""; await renderViewers(); renderFilesCard(false); toast(`Group “${g.name}” created: add people, then pick it for files below`); }),
+  "grp-rename": guard(async el => { const id = el.closest("[data-group]").dataset.group, name = prompt("Group name", groupName(id)); if (!name || !name.trim()) return;
+    await api("PATCH", `/api/publish/groups/${encodeURIComponent(id)}`, { name }); await renderViewers(); renderFilesCard(false); }),
+  "grp-del": guard(async el => { const id = el.closest("[data-group]").dataset.group;
+    if (!(await confirmBox(`Remove the group “${esc(groupName(id))}”? Its people lose access right away. Files shared only with it go back to General at the next publish.`, "Remove group"))) return;
+    await api("DELETE", `/api/publish/groups/${encodeURIComponent(id)}`); await loadGroups(); await renderFilesCard(); renderViewers(); toast("Group removed"); }),
+  "file-ungroup": guard(async el => { const x = S.files.items.find(i => i.key === el.closest("tr").dataset.key); if (!x) return;
+    await api("PUT", "/api/publish/share", { keys: [x.key], groups: x.groups.filter(g => g !== el.dataset.group) }); await renderFilesCard(); renderViewers(false); }),
   "cfg-save": guard(async () => { S.settingsDirty && S.settingsDirty.delete("studio"); $$('[data-settings="studio"] .unsaved').forEach(u => u.hidden = true); const b = {}; $$("[data-cfg]").forEach(i => b[i.dataset.cfg] = i.value); S.state.config = await api("PUT", "/api/config", b); S.state.owner = S.state.config.owner; S.papers = null; renderIdentity(); toast("Settings saved"); }),
   avatar: () => avatarModal(),
   "avatar-upload": () => pickAvatar(),
@@ -3041,6 +3098,27 @@ const C = {
   "file-vis": guard(async el => { const x = S.files.items.find(i => i.key === el.closest("tr").dataset.key); if (!x) return;
     if (el.value === "public" && !(await confirmBox(`Make “${esc(x.name)}” public? Anyone on the internet will be able to read it after the next publish.`, "Make public", false))) { el.value = x.level; return; }
     await setFilesVis([x.key], el.value); }),
+  "grp-member": guard(async el => { const { login, group } = el.dataset;
+    if (el.checked) { if (!(await joinGroup(login, group))) { el.checked = false; return; } toast(`Invited ${login} to ${groupName(group)}: they accept it on GitHub`); }
+    else {
+      const left = $$(`tr[data-login="${CSS.escape(login)}"] input[data-ch="grp-member"]:checked`).length;
+      if (!left && !(await confirmBox(`${esc(login)} won't be in any group, so they lose access to all your Shared files. Continue?`, "Remove"))) { el.checked = true; return; }
+      await leaveGroup(login, group); toast(`${login} left ${groupName(group)}`);
+    }
+    renderViewers(); }),
+  "grp-move": guard(async el => { const to = el.value, login = el.closest("tr").dataset.login; el.value = ""; if (!to) return;
+    const g = S.groups.find(x => x.id === to);
+    const tFiles = ((S.files && S.files.items) || []).filter(x => x.level === "private" && (x.groups || ["general"]).includes(to)).length;
+    if ((!tFiles || !g.onSite) && !(await confirmBox(`${esc(g.name)} ${!tFiles ? "has no files yet" : "isn't on the site yet"}. ${esc(login)} loses their current access now and sees nothing until ${!tFiles ? `you add files to ${esc(g.name)}, ` : ""}you publish and they accept the GitHub invitation. Move anyway?`, "Move", false))) return;
+    const inTo = g.list.concat(g.invited).some(u => (u.login || "").toLowerCase() === login.toLowerCase());
+    if (!inTo && !(await joinGroup(login, to))) return;
+    for (const o of S.groups) if (o.id !== to && o.list.concat(o.invited).some(u => (u.login || "").toLowerCase() === login.toLowerCase())) await leaveGroup(login, o.id);
+    await renderViewers(); toast(`${login} is now only in ${groupName(to)}${inTo ? "" : ": they need to accept the new invitation on GitHub"}`); }),
+  "file-group": guard(async el => { if (!el.value) return; const x = S.files.items.find(i => i.key === el.closest("tr").dataset.key); if (!x) return;
+    await api("PUT", "/api/publish/share", { keys: [x.key], groups: [...(x.groups || ["general"]), el.value] }); await renderFilesCard(); renderViewers(false); toast(`Also shared with ${groupName(el.value)} · takes effect at the next publish`); }),
+  "files-group": guard(async el => { const g = el.value; el.value = ""; const keys = [...S.files.sel]; if (!g || !keys.length) return;
+    await api("PUT", "/api/publish/share", { keys, groups: [g] }); S.files.sel.clear(); await renderFilesCard(); renderPublishCard();
+    toast(`${keys.length} file${keys.length === 1 ? "" : "s"} shared only with ${groupName(g)} · takes effect at the next publish`); }),
   "file-pick": el => { const k = el.closest("tr").dataset.key; el.checked ? S.files.sel.add(k) : S.files.sel.delete(k); renderFilesCard(false); },
   "file-pick-all": el => { const shown = $$("#filesCard tbody tr[data-key]").map(tr => tr.dataset.key); shown.forEach(k => el.checked ? S.files.sel.add(k) : S.files.sel.delete(k)); renderFilesCard(false); },
   "files-q": (el, e) => { if (e && e.isComposing) return; S.files.q = el.value; clearTimeout(C.fq); C.fq = setTimeout(() => { renderFilesCard(false); const i = $('[data-ch="files-q"]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); },

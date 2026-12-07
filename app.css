@@ -1150,3 +1150,23 @@ html.zoom-open, html.zoom-open body { overflow: hidden; }
 .files-t .fl-ico { display: inline-block; width: 18px; color: var(--muted); }
 .files-t .nowrap { white-space: nowrap; }
 .chip.sm { font-size: 11px; padding: 1px 7px; }
+
+/* Settings › Publishing › Groups, and group chips in Files */
+.grp-list { display: grid; gap: 10px; }
+.grp { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--card) 60%, transparent); }
+.fl-groups { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; align-items: center; }
+.fl-groups .chip-x { margin-left: 3px; }
+.fl-addgrp { font-size: 11px; padding: 1px 6px; border-radius: 999px; width: auto; border: 1px dashed var(--line); background: transparent; color: var(--muted); }
+.grp-list { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.people-t th.pp-c, .people-t td.pp-c { text-align: center; white-space: nowrap; }
+.people-t td { vertical-align: middle; padding: 7px 8px; }
+.people-t .pp-act { white-space: nowrap; text-align: right; }
+.people-t .pp-act select { width: auto; font-size: 12px; padding: 4px 8px; }
+.people-t td.pp-act > * { display: inline-flex; vertical-align: middle; margin-left: 6px; }
+.people-t td.pp-c label { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; width: auto; }
+.people-t td.pp-c label .tiny { font-size: 10.5px; line-height: 1; }
+#ppGroup { width: auto; }
+.people-t th:first-child { width: 30%; }
+.site-auth-inv { flex-basis: 100%; display: grid; gap: 6px; margin-top: 4px; }
+.site-auth-inv p { margin: 0; line-height: 1.4; }
+.grp-warn { margin: 2px 0 0; padding-left: 16px; font-size: 12px; line-height: 1.45; color: var(--rose, #e0457b); }

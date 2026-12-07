@@ -6,7 +6,11 @@
  "avatarIcon": true,
  "repos": {
   "private": "jayus-studio-private",
-  "me": "jayus-studio-me"
+  "me": "jayus-studio-me",
+  "groups": [
+   "jayus-studio-private-3dllm",
+   "jayus-studio-private-videolabeling"
+  ]
  },
- "published": "2026-12-05T23:48:10.697Z"
+ "published": "2026-12-07T11:28:06.168Z"
 }

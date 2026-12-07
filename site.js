@@ -10,7 +10,7 @@
   const BASE = { public: ROOT };
   const LEVEL = { material: {}, note: {}, blog: {}, deck: {} };   // item id → level (decides where its files are)
   const DB = { projects: [], materials: {}, notes: { collections: [], notes: [] }, blogs: [], decks: [] };
-  let SITE = {}, USER = null, AUTH_ERR = "";
+  let SITE = {}, USER = null, AUTH_ERR = "", INVITES = [];
   const enc = p => p.split("/").map(encodeURIComponent).join("/");
   const bad = (status, m) => Object.assign(new Error(m), { status });
 
@@ -53,13 +53,16 @@
   function merge(db, lv) {
     const base = BASE[lv];
     for (const p of db.projects) if (!DB.projects.some(x => x.id === p.id)) DB.projects.push(p);
+    // an item shared with several of the viewer's groups arrives once per group: keep the first
     for (const [pid, list] of Object.entries(db.materials)) for (const m of list) {
+      if ((DB.materials[pid] || []).some(x => x.id === m.id)) continue;
       LEVEL.material[pid + "~" + m.id] = lv;
       (DB.materials[pid] = DB.materials[pid] || []).push({ ...m, url: base + `m/${pid}/${m.id}/` + enc(m.entry), originalUrl: m.original ? base + `m/${pid}/${m.id}/` + enc(m.original) : undefined });
     }
     for (const c of db.notes.collections) if (!DB.notes.collections.some(x => x.id === c.id)) DB.notes.collections.push(c);
-    for (const n of db.notes.notes) { LEVEL.note[n.id] = lv; DB.notes.notes.push(n.cover && n.cover.startsWith("/") ? { ...n, cover: asset(n.cover) } : n); }
-    for (const b of db.blogs) { LEVEL.blog[b.id] = lv; DB.blogs.push(b); }
+    for (const n of db.notes.notes) { if (LEVEL.note[n.id]) continue; LEVEL.note[n.id] = lv; DB.notes.notes.push(n.cover && n.cover.startsWith("/") ? { ...n, cover: asset(n.cover) } : n); }
+    for (const b of db.blogs) { if (LEVEL.blog[b.id]) continue; LEVEL.blog[b.id] = lv; DB.blogs.push(b); }
+    db.decks = db.decks.filter(d => !LEVEL.deck[d.name]);
     for (const d of db.decks) { LEVEL.deck[d.name] = lv; DB.decks.push({ ...d, url: base + `d/${enc(d.name)}/index.html` }); }
     for (const d of db.decks) {
       const o = d.owner, p = o && o.type === "project" && DB.projects.find(x => x.id === o.id); if (!p) continue;
@@ -76,15 +79,30 @@
       if (USER) {
         AUTH_ERR = tokenProblem(USER);
         const sw = await Promise.race([swReady, new Promise(r => setTimeout(() => r(false), 5000))]);
-        let got = 0;
-        for (const lv of ["private", "me"]) {
-          const repo = SITE.repos && SITE.repos[lv]; if (!repo) continue;
+        let got = 0; const empty = [];
+        // General, Only me, then each group repo; GitHub decides which of them this account can read
+        const R = SITE.repos || {}, sources = [["private", R.private], ["me", R.me], ...(R.groups || []).map(r => ["g:" + r, r])];
+        for (const [lv, repo] of sources) {
+          if (!repo) continue;
           BASE[lv] = `${ROOT}_p/${repo}/`;
-          try { const r = await fetchFile(BASE[lv] + "db.json"); if (r.ok) { merge(await r.json(), lv); got++; } }
-          catch { /* not shared with this account */ }
+          try {
+            const r = await fetchFile(BASE[lv] + "db.json");
+            if (r.ok) { merge(await r.json(), lv); got++; }
+            else if (lv !== "me") {   // a member of a group with nothing published in it yet, or not a member at all?
+              const q = await fetch(`https://api.github.com/repos/${SITE.owner}/${repo}`, { headers: { Authorization: "Bearer " + token(), Accept: "application/vnd.github+json" }, cache: "no-store" });
+              if (q.ok) empty.push(repo);
+            }
+          } catch { /* not shared with this account */ }
         }
-        const shared = SITE.repos && SITE.repos.private;
-        if (!got && !AUTH_ERR) AUTH_ERR = `Signed in as ${USER.login}, but this account can't read the shared items yet. Accept the invitation at github.com/${SITE.owner}/${shared}/invitations (or ask ${SITE.owner} to add ${USER.login}), then reload.`;
+        // invitations to this studio's repos that the viewer has not accepted yet (they can accept here)
+        try {
+          const mine = new Set([R.private, ...(R.groups || [])].filter(Boolean).map(x => x.toLowerCase()));
+          const r = await fetch("https://api.github.com/user/repository_invitations", { headers: { Authorization: "Bearer " + token(), Accept: "application/vnd.github+json" }, cache: "no-store" });
+          if (r.ok) INVITES = (await r.json()).filter(i => i.repository && i.repository.owner && i.repository.owner.login.toLowerCase() === String(SITE.owner).toLowerCase() && mine.has(i.repository.name.toLowerCase()));
+        } catch { /* not important */ }
+        if (INVITES.length) AUTH_ERR = "";
+        else if (!got && empty.length && !AUTH_ERR) AUTH_ERR = `You have access, but ${SITE.owner} hasn't published any files to your group yet. Check back later.`;
+        else if (!got && !AUTH_ERR) AUTH_ERR = `Signed in as ${USER.login}, but nothing is shared with this account. Ask ${SITE.owner} to add ${USER.login} to a group, then reload.`;
         if (got && !sw) AUTH_ERR = "This browser has no service worker here (private window?), so figures and slides in shared items can't load. Use a normal Chrome, Edge or Safari window.";
       }
     }
@@ -148,11 +166,19 @@
     const foot = document.querySelector(".side-foot"); if (!foot) return;
     const box = document.createElement("div"); box.className = "site-auth";
     box.innerHTML = USER ? `<span class="tiny muted" title="Signed in to GitHub">${esc(USER.login)}</span><button class="btn sm ghost" data-site="out">Disconnect</button>`
+        + (INVITES.length ? `<div class="site-auth-inv"><p class="tiny">${esc(SITE.owner)} shared ${INVITES.length === 1 ? "a group" : INVITES.length + " groups"} with you. Accept to see ${INVITES.length === 1 ? "its" : "their"} files.</p><button class="btn sm primary" data-site="accept">Accept invitation${INVITES.length === 1 ? "" : "s"}</button>
+          <p class="tiny muted">Or on GitHub: ${INVITES.map(i => `<a href="${esc(i.html_url || "https://github.com/notifications")}" target="_blank" rel="noopener">${esc(i.repository.name)}</a>`).join(", ")}</p></div>` : "")
         + (AUTH_ERR ? `<p class="site-auth-err tiny">${esc(AUTH_ERR)}</p>` : "")
       : `<button class="btn sm primary" data-site="in" title="See items shared with you: needs a GitHub token">🔒 Connect GitHub</button>`;
     foot.before(box);
     box.addEventListener("click", e => {
       const t = e.target.closest("[data-site]"); if (!t) return;
+      if (t.dataset.site === "accept") {
+        t.disabled = true; t.textContent = "Accepting…";
+        Promise.all(INVITES.map(i => fetch(`https://api.github.com/user/repository_invitations/${i.id}`, { method: "PATCH", headers: { Authorization: "Bearer " + token(), Accept: "application/vnd.github+json" } })))
+          .then(rs => { if (rs.every(r => r.ok)) location.reload(); else { t.disabled = false; t.textContent = "Accept invitations"; alert("GitHub refused: open github.com/notifications and accept the invitation there, then reload."); } });
+        return;
+      }
       if (t.dataset.site === "out") { sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY); tellWorker(); location.reload(); }
       else openDialog();
     });
@@ -163,7 +189,7 @@
     const wrap = document.getElementById("modal");
     wrap.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="Connect GitHub"><div class="modal-h"><h3>Connect GitHub</h3><button class="icon-btn" id="siteX" aria-label="Close">✕</button></div><div class="modal-b">
       <p class="small muted">Private items live in private GitHub repositories. If the owner shared them with you (or you are the owner), a GitHub token lets this page read them. GitHub checks your access; the token is sent only to <span class="mono">api.github.com</span>.</p>
-      <ol class="small muted"><li><a href="https://github.com/settings/tokens/new?scopes=repo&description=${encodeURIComponent((SITE.title || "Studio") + " viewer")}" target="_blank" rel="noopener">Create a classic token</a> with the <b>repo</b> scope and a short expiry. Signing in on github.com is not enough, and fine-grained tokens (github_pat_…) don't work.</li><li>Accept the invitation to the private repository (github.com/${esc(SITE.owner || "")}/${esc((SITE.repos || {}).private || "")}/invitations), if you have one.</li><li>Paste the token here.</li></ol>
+      <ol class="small muted"><li><a href="https://github.com/settings/tokens/new?scopes=repo&description=${encodeURIComponent((SITE.title || "Studio") + " viewer")}" target="_blank" rel="noopener">Create a classic token</a> with the <b>repo</b> scope and a short expiry. Signing in on github.com is not enough, and fine-grained tokens (github_pat_…) don't work.</li><li>If you were invited, you can accept the invitation here after connecting.</li><li>Paste the token here.</li></ol>
       <input type="password" id="siteTok" placeholder="ghp_…" class="mono" autocomplete="off" spellcheck="false" style="width:100%">
       <label class="row small muted" style="margin-top:8px"><input type="checkbox" id="siteRemember"> Remember on this device (otherwise until this tab closes)</label>
       <p class="small" id="siteErr" style="color:var(--rose);min-height:1em"></p></div>
