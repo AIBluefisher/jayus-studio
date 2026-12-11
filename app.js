@@ -538,7 +538,9 @@ function matAddModal(p, partId) {
 const matUrl = (pid, mid, rel) => AU(`/mat/${pid}/${mid}/${rel.replace(/^\.\//, "").split("/").map(encodeURIComponent).join("/")}`);
 function mdM(text, pid, mid) {
   const map = src => /^([a-z]+:|\/|#)/i.test(src) ? src : matUrl(pid, mid, decodeURIComponent(src));
-  return md(text, { asset: map }).replace(/(src|poster)="(?!(?:[a-z]+:|\/|#))([^"]+)"/gi, (_, a, f) => `${a}="${map(f)}"`);
+  return md(text, { asset: map }).replace(/(src|poster)="(?!(?:[a-z]+:|\/|#))([^"]+)"/gi, (_, a, f) => `${a}="${map(f)}"`)
+    // relative links to files (data, archives…) resolve inside the note's folder too; .md / .html links stay relative so the click handler can open them as materials
+    .replace(/href="(?!(?:[a-z]+:|\/|#))([^"#]+?\.(?!(?:md|markdown|html?)(?:[#"]))[a-z0-9]+)(#[^"]*)?"/gi, (_, f, h) => `href="${map(f)}${h || ""}" target="_blank"`);
 }
 async function viewMaterial(pid, mid) {
   setNav("projects");
