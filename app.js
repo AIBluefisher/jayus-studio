@@ -1842,7 +1842,8 @@ async function taskNew() {
 const assetMap = (scope, id) => src => /^(https?:|data:|\/|#)/.test(src) ? src : AU(`/${scope}-assets/${id}/${src.replace(/^\.?\/?assets\//, "")}`);
 function mdA(text, scope, id) {
   const map = assetMap(scope, id);
-  return md(text, { asset: map }).replace(/(src|poster)="(?:\.\/)?assets\/([^"]+)"/g, (_, a, f) => `${a}="${map("assets/" + f)}"`);
+  // src/poster: figures and videos; href: links to attached files (e.g. a script or PDF next to the note)
+  return md(text, { asset: map }).replace(/(src|poster|href)="(?:\.\/)?assets\/([^"]+)"/g, (_, a, f) => `${a}="${map("assets/" + f)}"`);
 }
 const isVideo = n => /\.(mp4|webm|mov|m4v)$/i.test(n);
 function figureSnippet(r, caption) {
