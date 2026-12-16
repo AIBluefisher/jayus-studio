@@ -63,9 +63,9 @@
     for (const n of db.notes.notes) { if (LEVEL.note[n.id]) continue; LEVEL.note[n.id] = lv; DB.notes.notes.push(n.cover && n.cover.startsWith("/") ? { ...n, cover: asset(n.cover) } : n); }
     for (const b of db.blogs) { if (LEVEL.blog[b.id]) continue; LEVEL.blog[b.id] = lv; DB.blogs.push(b); }
     db.decks = db.decks.filter(d => !LEVEL.deck[d.name]);
-    for (const d of db.decks) { LEVEL.deck[d.name] = lv; DB.decks.push({ ...d, url: base + `d/${enc(d.name)}/index.html` }); }
+    for (const d of db.decks) { LEVEL.deck[d.name] = lv; DB.decks.push({ ...d, url: base + `d/${enc(d.dir || d.name)}/${enc(d.entry || "index.html")}` }); }
     for (const d of db.decks) {
-      const o = d.owner, p = o && o.type === "project" && DB.projects.find(x => x.id === o.id); if (!p) continue;
+      const o = d.owner, p = o && o.type === "project" && DB.projects.find(x => x.id === o.id); if (!p || d.entry) continue;
       const rec = { url: `/decks/${d.name}/index.html`, slides: d.slides, at: d.updated };
       if (o.lang && o.lang !== "en") p.deckI18n = { ...(p.deckI18n || {}), [o.lang]: rec }; else p.deck = rec;
     }

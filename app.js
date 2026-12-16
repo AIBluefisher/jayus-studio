@@ -758,13 +758,16 @@ const toolbar = () => `<button class="tb" data-act="md" data-md="h2" title="Head
 // a project has one deck: a linked deck folder when it has one, otherwise the deck made from project data
 function tabSlides(p) {
   const langs = ["en", ...Object.keys(p.deckI18n || {})], cur = (S.deckLang || {})[p.id] || "en";
-  const deck = cur !== "en" && p.deckI18n && p.deckI18n[cur] ? p.deckI18n[cur] : p.deck, ln = (p.decks || [])[0];
-  const one = ln ? { url: `/ext/${p.id}/0/index.html`, title: ln.title || p.name, meta: `Your deck folder · <span class="mono" title="${esc(ln.path)}">${esc(ln.path.replace(/^\/Users\/[^/]+/, "~"))}</span>` }
+  // linked decks: the folder's index.html, plus other deck files of it (a short version, …) as tabs
+  const lds = p.decks || [], li = Math.min(((S.deckLinkSel || {})[p.id]) || 0, Math.max(0, lds.length - 1));
+  const deck = cur !== "en" && p.deckI18n && p.deckI18n[cur] ? p.deckI18n[cur] : p.deck, ln = lds[li];
+  const one = ln ? { url: `/ext/${p.id}/${li}/${ln.entry || "index.html"}`, title: ln.title || p.name, meta: `Your deck folder · <span class="mono" title="${esc(ln.path)}">${esc(ln.path.replace(/^\/Users\/[^/]+/, "~"))}/${esc(ln.entry || "index.html")}</span>` }
     : deck ? { url: AU(deck.url), title: p.name, meta: `Made from project data · ${deck.slides} slides · ${ago(deck.at)}` } : null;
   ptab().innerHTML = `<div class="card stack"><div class="row between"><p class="eyebrow">Slides</p>
       <div class="row">${one ? `<button class="btn sm primary" data-act="present" data-url="${one.url}">▶ Present</button><a class="btn sm" href="${one.url}" target="_blank">Open ↗</a>` : ""}
-        ${ln ? `<button class="btn sm" data-act="deck-unlink" data-i="0" title="Stop using this folder (the folder is kept); the project then uses a deck made from its data">Unlink folder</button>`
+        ${ln ? `<button class="btn sm" data-act="deck-link" title="Add another deck file of a folder, e.g. a short version of the talk">＋ Another deck</button><button class="btn sm" data-act="deck-unlink" data-i="${li}" title="Stop using this deck (the folder is kept)">Unlink</button>`
           : `<button class="btn sm${one ? "" : " primary"}" data-act="p-slides" title="Rebuild the deck from the project's proposal, parts and updates">⚡ ${deck ? "Update" : "Make"} from project data</button><button class="btn sm" data-act="deck-scan" title="Use a deck folder found in the project folders instead">⌕ Find a deck folder</button><button class="btn sm" data-act="deck-link" title="Use a deck folder instead">＋ Use a deck folder</button>`}</div></div>
+    ${lds.length > 1 ? `<div class="seg deck-ver" role="tablist" style="align-self:flex-start;width:fit-content">${lds.map((d, i) => `<button class="${i === li ? "on" : ""}" data-act="deck-link-sel" data-i="${i}" title="${esc(d.title || "")}">${esc(d.label || (lds.some(x => x.label) ? "Full" : "Deck " + (i + 1)))}</button>`).join("")}</div>` : ""}
     ${!ln && langs.length > 1 ? `<div class="seg deck-ver" role="tablist" style="align-self:flex-start;width:fit-content">${langs.map(l => `<button class="${l === cur ? "on" : ""}" data-act="deck-lang" data-lang="${l}">${esc(LANG_NAMES[l] || l)}</button>`).join("")}</div>` : ""}
     ${ln ? "" : `<label class="row tiny muted" style="gap:6px;width:auto" title="The “Where each part stands” slides after the title"><input type="checkbox" data-ch="deck-overview"${p.deckOptions && p.deckOptions.overview === false ? "" : " checked"}> Progress overview slides</label>`}
     ${one ? `<div class="thumb card flat" data-act="present" data-url="${one.url}" style="max-width:860px"><iframe src="${one.url}" tabindex="-1" loading="lazy"></iframe><div class="play"><span>▶</span></div></div>
@@ -1648,9 +1651,11 @@ async function viewSlides() {
   const RANK = { linked: 0, instant: 1, designed: 2, blog: 3, other: 4 };
   const groups = new Map();
   for (const d of S.decks) { const k = d.owner ? d.owner.type + ":" + d.owner.id : "deck:" + d.name; groups.set(k, [...(groups.get(k) || []), d]); }
-  const cards = [...groups.values()].map(list => list.sort((a, b) => RANK[a.kind] - RANK[b.kind] || (a.owner && a.owner.type === "project" && a.owner.lang ? (a.owner.lang === "en" ? -1 : b.owner.lang === "en" ? 1 : 0) : 0) || (b.updated || "").localeCompare(a.updated || "")))
+  const cards = [...groups.values()].map(list => list.sort((a, b) => RANK[a.kind] - RANK[b.kind] || (a.label ? 1 : 0) - (b.label ? 1 : 0) || (a.owner && a.owner.type === "project" && a.owner.lang ? (a.owner.lang === "en" ? -1 : b.owner.lang === "en" ? 1 : 0) : 0) || (b.updated || "").localeCompare(a.updated || "")))
     .sort((a, b) => (b[0].updated || "").localeCompare(a[0].updated || ""));
-  const label = d => d.owner && d.owner.lang ? (LANG_NAMES[d.owner.lang] || d.owner.lang) : d.kind === "blog" ? "Deck" : KIND[d.kind] || "Deck";
+  // a labelled linked deck (e.g. "2.5 min") sits next to the project's main linked deck, which is then the "Full" one
+  const label = (d, list = []) => d.label ? d.label : d.kind === "linked" && list.some(x => x.label) ? "Full"
+    : d.owner && d.owner.lang ? (LANG_NAMES[d.owner.lang] || d.owner.lang) : d.kind === "blog" ? "Deck" : KIND[d.kind] || "Deck";
   S.deckSel = S.deckSel || {};
   const card = (list, gi) => {
     const d = list.find(x => x.name === S.deckSel[gi]) || list[0]; const o = d.owner;
@@ -1658,7 +1663,7 @@ async function viewSlides() {
     const where = o ? (o.type === "project" ? `<a href="#/project/${o.id}/slides">${esc(o.icon || "")} ${esc(o.name || "project")}</a>` : `<a href="#/read/blog/${o.post}">blog post</a>`) : "";
     return `<div class="card deck" data-gi="${gi}"><div class="thumb" data-act="present" data-url="${d.url}"><iframe src="${d.url}" tabindex="-1" loading="lazy"></iframe><div class="play"><span>▶</span></div></div>
       <div class="info"><h4 title="${esc(d.title)}">${esc(title)}</h4>
-        ${list.length > 1 ? `<div class="seg deck-ver" role="tablist">${list.map(x => `<button class="${x === d ? "on" : ""}" data-act="deck-ver" data-gi="${gi}" data-name="${x.name}" title="${esc(x.title)}">${esc(label(x))}<small>${x.slides}</small></button>`).join("")}</div>` : ""}
+        ${list.length > 1 ? `<div class="seg deck-ver" role="tablist">${list.map(x => `<button class="${x === d ? "on" : ""}" data-act="deck-ver" data-gi="${gi}" data-name="${x.name}" title="${esc(x.title)}">${esc(label(x, list))}<small>${x.slides}</small></button>`).join("")}</div>` : ""}
         <div class="row between"><span class="tiny muted">${d.missing ? `<span style="color:var(--rose)">folder missing</span>` : `${d.slides} slides`} · ${ago(d.updated)}${list.length < 2 && label(d) ? " · " + esc(label(d).toLowerCase()) : ""}${where ? " · " + where : ""}</span>
         <div class="row" style="gap:4px">${visPicker("deck:" + d.name)}<a class="icon-btn sm" href="${d.url}" target="_blank" title="Open">${ico("link")}</a>${d.external ? "" : `<button class="icon-btn sm" data-act="deck-del" data-name="${d.name}" title="Delete this version">${ico("trash")}</button>`}</div></div></div></div>`;
   };
@@ -2731,6 +2736,7 @@ const A = {
   // decks, jobs, chats, skills
   "deck-lang": el => { const p = getP(view().dataset.pid); S.deckLang = { ...(S.deckLang || {}), [p.id]: el.dataset.lang }; tabSlides(p); },
   "deck-ver": el => { S.deckSel[el.dataset.gi] = el.dataset.name; viewSlides(); },
+  "deck-link-sel": el => { const p = getP(view().dataset.pid); S.deckLinkSel = { ...(S.deckLinkSel || {}), [p.id]: +el.dataset.i }; tabSlides(p); },
   "deck-del": guard(async el => { if (!(await confirmBox("Delete this deck folder?"))) return; await api("DELETE", "/api/decks/" + el.dataset.name); viewSlides(); }),
   "job-open": async el => { const j = await api("GET", "/api/jobs/" + el.dataset.id); jobModal(j.id, j.title); },
   "job-del": guard(async el => { await api("DELETE", "/api/jobs/" + el.dataset.id); viewJobs(); }),
@@ -2786,7 +2792,10 @@ const A = {
   "deck-unlink": guard(async el => { const p = getP(view().dataset.pid); if (!(await confirmBox("Unlink this deck from the project? The folder itself is not touched.", "Unlink"))) return; Object.assign(p, await api("DELETE", `/api/projects/${p.id}/decks/${el.dataset.i}`)); tabSlides(p); }),
   "deck-link": guard(async () => {
     const p = getP(view().dataset.pid);
-    const v = await formModal({ title: "Link an existing deck", okLabel: "Link", fields: [{ name: "path", label: "Deck folder (contains index.html)", value: (p.paths || [])[0] || "", hint: "Served in place and read-only." }, { name: "title", label: "Title (optional)" }] });
+    const more = (p.decks || []).length > 0;   // adding a second deck (a short version, …) next to the linked one
+    const v = await formModal({ title: more ? "Add another deck" : "Link an existing deck", okLabel: "Link", fields: [
+      { name: "path", label: "Deck folder, or a deck file in it", value: more ? p.decks[0].path + "/" : (p.paths || [])[0] || "", hint: "A folder opens at its index.html; give a file (e.g. …/slides/short.html) for another deck of the same folder. Served in place and read-only." },
+      { name: "title", label: "Title (optional)" }, ...(more ? [{ name: "label", label: "Tab label", value: "", hint: "Shown on the project's slides card, e.g. 2.5 min" }] : [])] });
     if (!v || !v.path.trim()) return;
     Object.assign(p, await api("POST", `/api/projects/${p.id}/decks`, v)); toast("Deck linked"); tabSlides(p);
   }),
