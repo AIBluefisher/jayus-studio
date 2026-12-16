@@ -285,3 +285,20 @@ body.overview .slide [data-s] { opacity: 1; transform: none; filter: none; }
 .hero-buttons button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(67, 97, 238, 0.2); background: rgba(255, 255, 255, 0.9);
     font: 700 18px Inter, sans-serif; color: #1f2430; cursor: pointer; }
 body.anon .hero-pills, body.anon .hero-authors { display: none !important; }
+
+/* ---------------------------------------------------------------- speaker notes, captions, embedded views
+   Each slide's <aside class="notes"> holds the spoken script, one <p data-at="n"> per build step. It is never shown on
+   the slide: the presenter window (P) lists it, and C shows the current step's paragraph as a caption bar. */
+.slide > aside.notes { display: none !important; }
+.caption-bar { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 30; width: max-content;
+    max-width: min(1180px, 86vw); max-height: 30vh; overflow: hidden; padding: 12px 24px; border-radius: 14px;
+    background: rgba(17, 20, 34, 0.72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #fff;
+    font: 400 clamp(16px, 1.55vw, 28px)/1.42 var(--light); text-align: center; pointer-events: none;
+    box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.45); transition: opacity 0.3s; }
+.caption-bar[hidden], body.overview .caption-bar, body.embedded .caption-bar { display: none; }
+body.embedded .side-nav, body.embedded .controls, body.embedded .progress { display: none !important; }
+.deck-toast { position: fixed; left: 50%; top: 22px; transform: translateX(-50%); z-index: 95; padding: 10px 20px; border-radius: 12px;
+    background: rgba(17, 20, 34, 0.72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #fff;
+    font: 400 17px/1.35 var(--light); pointer-events: none; }
+.deck-toast[hidden] { display: none; }
+@media print { .caption-bar, .deck-toast { display: none !important; } }

@@ -5,7 +5,9 @@
 // slide ([data-s]), fly-through transitions between slides over a faint star field, page numbers, overview, laser,
 // fullscreen, print. Slides announce themselves with "slideenter" / "slideleave" events so the live visuals (LiDAR
 // replay, depth and trajectory fits, video) run only while their slide is shown.
-// Keys: → PageDown Space next · ← PageUp previous · Home End · O overview · L laser · F fullscreen · B blank.
+// Keys: → PageDown Space next · ← PageUp previous · Home End · O overview · L laser · F fullscreen · B blank ·
+// C captions (the current step's speaker note) · P presenter window (presenter.html, synced over a BroadcastChannel).
+// ?embed=1 is the chrome-less, keyless view the presenter window drives through window.deck.show().
 
 (function () {
     "use strict";
@@ -13,6 +15,8 @@
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const params = new URLSearchParams(location.search);
     if (params.get("anon") === "1") document.body.classList.add("anon");
+    const embed = params.get("embed") === "1";
+    if (embed) document.body.classList.add("embedded");
     const $ = id => document.getElementById(id);
     const stage = $("stage");
     const slides = [...stage.querySelectorAll(".slide")];
@@ -170,14 +174,15 @@
         $("progress").style.width = `${(100 * (current + 1)) / slides.length}%`;
         const hash = `#${current + 1}`;
         if (location.hash !== hash) history.replaceState(null, "", location.search + hash);
+        changed();
     }
     function next() {
         if (overview) return;
-        if (step < maxStep[current]) { step += 1; applySteps(current, step); } else go(current + 1);
+        if (step < maxStep[current]) { step += 1; applySteps(current, step); changed(); } else go(current + 1);
     }
     function prev() {
         if (overview) return;
-        if (step > 0) { step -= 1; applySteps(current, step); } else go(current - 1, { atEnd: true });
+        if (step > 0) { step -= 1; applySteps(current, step); changed(); } else go(current - 1, { atEnd: true });
     }
 
     slides.forEach((slide, i) => {
@@ -202,13 +207,14 @@
     function toggleFullscreen() { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.(); }
     let blank = null;
     function toggleBlank() {
-        if (blank) { blank.remove(); blank = null; return; }
+        if (blank) { blank.remove(); blank = null; changed(); return; }
         blank = document.createElement("div");
         Object.assign(blank.style, { position: "fixed", inset: "0", background: "#000", zIndex: 90 });
         document.body.appendChild(blank);
+        changed();
     }
     addEventListener("keydown", e => {
-        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        if (embed || e.altKey || e.ctrlKey || e.metaKey) return;
         const k = e.key;
         if (["ArrowRight", "PageDown", " ", "ArrowDown"].includes(k)) { e.preventDefault(); next(); }
         else if (["ArrowLeft", "PageUp", "ArrowUp"].includes(k)) { e.preventDefault(); prev(); }
@@ -219,10 +225,12 @@
         else if (k === "l" || k === "L") setLaser(!laser);
         else if (k === "f" || k === "F") toggleFullscreen();
         else if (k === "b" || k === "B" || k === ".") toggleBlank();
+        else if (k === "c" || k === "C") setCaptions(!captionsOn);
+        else if (k === "p" || k === "P") openPresenter();
     });
     let touchX = 0;
-    addEventListener("touchstart", e => { touchX = e.touches[0].clientX; }, { passive: true });
-    addEventListener("touchend", e => { const dx = e.changedTouches[0].clientX - touchX; if (Math.abs(dx) > 50) (dx < 0 ? next : prev)(); }, { passive: true });
+    if (!embed) addEventListener("touchstart", e => { touchX = e.touches[0].clientX; }, { passive: true });
+    if (!embed) addEventListener("touchend", e => { const dx = e.changedTouches[0].clientX - touchX; if (Math.abs(dx) > 50) (dx < 0 ? next : prev)(); }, { passive: true });
     let chromeTimer = 0;
     addEventListener("pointermove", e => {
         if (laser) $("laserDot").style.transform = `translate3d(${e.clientX - 8}px, ${e.clientY - 8}px, 0)`;
@@ -235,6 +243,8 @@
     $("laserToggle").addEventListener("click", () => setLaser(!laser));
     $("fullscreenToggle").addEventListener("click", toggleFullscreen);
     $("pdfExport").addEventListener("click", () => window.print());
+    $("captionsToggle").addEventListener("click", () => setCaptions(!captionsOn));
+    $("presenterOpen").addEventListener("click", () => openPresenter());
     addEventListener("hashchange", () => { const n = parseInt(location.hash.slice(1), 10); if (n) go(n - 1, { atEnd: true }); });
 
     // ---------------------------------------------------------------- leaderboard (paper, Table 3: top 12)
@@ -278,7 +288,110 @@
         clipSlide.addEventListener("slideleave", () => video.pause());
     }
 
-    window.deck = { go, next, prev, get current() { return current; }, slides };
+    // ---------------------------------------------------------------- speaker notes, captions, presenter sync
+    // Notes: <aside class="notes"><p data-at="n">…</p></aside> per slide; a paragraph belongs to build step n (no
+    // data-at: step 0). The caption bar shows the paragraph(s) of the latest step reached.
+    const notesOf = i => [...slides[i].querySelectorAll(":scope > aside.notes > p")]
+        .map(p => ({ at: Number(p.dataset.at || 0), html: p.innerHTML.trim() }));
+    const activeAt = (notes, s) => notes.reduce((a, n) => (n.at <= s && n.at > a ? n.at : a), -1);
+    const captionBar = document.createElement("div");
+    captionBar.className = "caption-bar"; captionBar.hidden = true; captionBar.setAttribute("aria-live", "polite");
+    document.body.appendChild(captionBar);
+    // Off unless asked for on this load (C or ?captions=1): never remembered, so the notes cannot leak onto the
+    // projector from an earlier session.
+    let captionsOn = !embed && params.get("captions") === "1";
+    function renderCaption() {
+        if (!captionsOn || current < 0) { captionBar.hidden = true; return; }
+        const notes = notesOf(current), at = activeAt(notes, step);
+        captionBar.innerHTML = notes.filter(n => n.at === at).map(n => n.html).join(" ");
+        captionBar.hidden = !captionBar.innerHTML;
+    }
+    function setCaptions(on) {
+        captionsOn = on;
+        $("captionsToggle").classList.toggle("active", on);
+        changed();
+    }
+    // The audience window owns the state; the presenter window (same folder) sends commands and mirrors it.
+    const channel = !embed && "BroadcastChannel" in window
+        ? new BroadcastChannel("spatialarena-deck:" + location.pathname.replace(/[^/]*$/, "")) : null;
+    const state = () => ({ slide: current, step, total: slides.length, maxStep: maxStep[current] || 0,
+        blank: Boolean(blank), captions: captionsOn });
+    function changed() {
+        renderCaption();
+        if (channel && current >= 0) channel.postMessage({ type: "state", ...state() });
+    }
+    function goto(i, s = 0) {
+        go(i);
+        step = Math.max(0, Math.min(s, maxStep[current])); applySteps(current, step); changed();
+    }
+    if (channel) {
+        channel.onmessage = ({ data }) => {
+            if (!data) return;
+            if (data.type === "hello") changed();
+            if (data.type !== "cmd") return;
+            if (overview) setOverview(false);
+            const act = { next, prev, first: () => go(0), last: () => go(slides.length - 1, { atEnd: true }),
+                goto: () => goto(data.slide, data.step), blank: toggleBlank, captions: () => setCaptions(!captionsOn) }[data.action];
+            if (act) act();
+        };
+        addEventListener("pagehide", () => channel.postMessage({ type: "bye" }));
+    }
+    // P: with two or more screens (and the browser's window-management permission, Chrome / Edge), the slides go full
+    // screen on the other screen (the projector) and the presenter window opens on this one; otherwise the presenter
+    // window opens here and the slides window is moved by hand. Either way the captions go off: the notes are
+    // the presenter's.
+    const toastBox = document.createElement("div");
+    toastBox.className = "deck-toast"; toastBox.hidden = true;
+    document.body.appendChild(toastBox);
+    let toastTimer = 0;
+    function toast(text, ms = 6000) {
+        toastBox.textContent = text; toastBox.hidden = false;
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastBox.hidden = true; }, ms);
+    }
+    async function openPresenter() {
+        const query = new URLSearchParams(location.search); query.delete("captions");
+        const url = `presenter.html${query.size ? `?${query}` : ""}#${current + 1}`;
+        let features = "popup,width=1400,height=860", projector = null, screens = 1;
+        if ("getScreenDetails" in window) {
+            try {
+                const details = await window.getScreenDetails();   // asks for the permission the first time
+                const here = details.currentScreen;
+                screens = details.screens.length;
+                const others = details.screens.filter(sc => sc !== here);
+                projector = others.find(sc => !sc.isInternal) || others[0] || null;
+                if (projector) features = `popup,left=${here.availLeft},top=${here.availTop},width=${here.availWidth},height=${here.availHeight}`;
+            } catch (err) { /* permission refused: one-window fallback */ }
+        }
+        let moved = false;
+        if (projector) {
+            try { await document.documentElement.requestFullscreen({ screen: projector }); moved = true; }
+            catch (err) { /* the key press expired while the permission prompt was open */ }
+        }
+        const win = window.open(url, "spatialarena-presenter", features);
+        setCaptions(false);
+        if (!win) toast("The presenter window was blocked. Press P again, or allow pop-ups for this page.");
+        else if (projector && !moved) toast("Press P again to send the slides to the other screen.");
+        else if (!projector && screens < 2 && !("getScreenDetails" in window)) {
+            toast("Second screen: drag this window onto the projector and press F. (Chrome / Edge do this automatically.)", 9000);
+        }
+    }
+    // Opened from the presenter's "Open slides window": one click or F makes it full screen where it was placed.
+    if (!embed && window.name === "spatialarena-audience" && !document.fullscreenElement) {
+        toast("Click anywhere (or press F) for full screen.", 10000);
+        addEventListener("click", () => {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+            toastBox.hidden = true;
+        }, { once: true });
+    }
+    $("captionsToggle").classList.toggle("active", captionsOn);
+
+    // show(i, s): jump without a transition (the presenter's embedded views); notes(i), maxStep(i), title(i) for it.
+    function show(i, s = 0) {
+        go(i, { instant: true });
+        step = Math.max(0, Math.min(s, maxStep[current])); applySteps(current, step); changed();
+    }
+    window.deck = { go, next, prev, show, state, slides, get current() { return current; }, get step() { return step; },
+        notes: notesOf, maxStep: i => maxStep[i] || 0, title: i => slides[i]?.dataset.title || "" };
     const start = parseInt(location.hash.slice(1), 10);
     go(Number.isFinite(start) && start > 0 ? start - 1 : 0, { instant: true, atEnd: Number.isFinite(start) && start > 1 });
 })();

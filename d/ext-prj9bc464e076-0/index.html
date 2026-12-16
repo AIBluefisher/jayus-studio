@@ -54,6 +54,9 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     </div>
     <p class="hero-affil anon-only" style="color:#262626">Anonymous submission</p>
   </div>
+  <aside class="notes">
+    <p>Hi everyone. Today I'll present SpatialArena, a benchmark for geometric foundation models. It scores monocular depth, feed-forward 3D and 4D, SLAM and vision–language models on the same data, with the same metrics, under the same rules. Behind me is a live LiDAR map of one of our scenes.</p>
+  </aside>
 </section>
 
 <!-- 2 ============================================================= geometric foundation models (p7 style) -->
@@ -100,6 +103,14 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
   </div>
   <p class="line" style="top:752px" data-s="5">Will general models <span class="green">absorb</span> the specialized ones, as LLMs did in NLP?</p>
   <ul class="cite"><li>Wang <i>et al.</i> <b>DUSt3R</b>: Geometric 3D Vision Made Easy. CVPR 2024 &nbsp; • Wang <i>et al.</i> <b>VGGT</b>: Visual Geometry Grounded Transformer. CVPR 2025</li><li>Wang <i>et al.</i> <b>MoGe</b>. CVPR 2025 &nbsp; • Cai <i>et al.</i> <b>DepthLM</b>: Metric Depth from Vision Language Models. ICLR 2026</li></ul>
+  <aside class="notes">
+    <p>Let's start with how 3D vision has changed. Each geometric task used to have its own pipeline. Now a family of geometric foundation models takes images and directly returns depth maps, camera poses and point maps.</p>
+    <p data-at="1">Monocular depth models, such as Marigold, MoGe and Depth Pro, predict depth from a single image.</p>
+    <p data-at="2">Feed-forward 3D and 4D models, like DUSt3R, VGGT and π³, take several views and return cameras, depth and point maps in one pass.</p>
+    <p data-at="3">Long-sequence and SLAM systems built on them, such as VGGT-Long and VGGT-SLAM, handle thousands of frames and return a trajectory.</p>
+    <p data-at="4">Even vision–language models, from DepthLM and Qwen3-VL to commercial models, can now be prompted for metric depth.</p>
+    <p data-at="5">So the natural question is: will these general models absorb the specialized ones, the way large language models did in NLP?</p>
+  </aside>
 </section>
 
 <!-- 3 ============================================================== measure progress (p9 box style) -->
@@ -116,6 +127,13 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
   <p class="line" style="top:600px" data-s="4">Recognition has <b style="font-weight:400;color:#000">ImageNet</b>, LLMs have <b style="font-weight:400;color:#000">open arenas</b>;</p>
   <p class="line" style="top:656px" data-s="4">geometric foundation models have <span class="redk">no common ground</span></p>
   <ul class="cite"><li>Deng <i>et al.</i> <b>ImageNet</b>: A Large-Scale Hierarchical Image Database. CVPR 2009 &nbsp; • Chiang <i>et al.</i> <b>Chatbot Arena</b>. ICML 2024</li></ul>
+  <aside class="notes">
+    <p>To answer that, we need to measure progress, and that raises questions no single-task benchmark can answer.</p>
+    <p data-at="1">First, will general models absorb the specialized ones?</p>
+    <p data-at="2">Second, where do the improvements actually come from: the model, or the evaluation?</p>
+    <p data-at="3">Third, do these models really understand 3D, or do they fit a few popular test sets?</p>
+    <p data-at="4">Recognition has ImageNet, and LLMs have open arenas. Geometric foundation models have no common ground.</p>
+  </aside>
 </section>
 
 <!-- 4 ================================================================================ key challenges -->
@@ -130,6 +148,13 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     </ul>
   </div>
   <p class="line" style="top:722px;font-size:36px" data-s="4">Fitting depth in the wrong space <span class="redk">nearly triples</span> its error; standard trajectory alignment<br>understates the error of failing methods by <span class="redk">up to 2.6×</span></p>
+  <aside class="notes">
+    <p>Why can't we simply compare published numbers? There are three key challenges.</p>
+    <p data-at="1">First, they are not comparable. Every paper samples frames, sets resolutions and selects test splits in its own way.</p>
+    <p data-at="2">Second, they are not robust. Predictions are often only up to scale, and the alignment that fixes this can outweigh the gap between models.</p>
+    <p data-at="3">Third, they are not complete. Long recordings, dynamic scenes and aerial views are rarely covered, and some test scenes even appear in the training data.</p>
+    <p data-at="4">To give a sense of scale: fitting depth in the wrong space nearly triples its error, and standard trajectory alignment understates the error of failing methods by up to 2.6 times.</p>
+  </aside>
 </section>
 
 <!-- 5 ============================================================ alignment outweighs the gap (evidence) -->
@@ -163,6 +188,13 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
   </div>
   <ul class="bul sm body" style="top:700px" data-s="4"><li>A reported gap between two models may come from the <b>evaluation</b>, not from the models</li></ul>
   <ul class="cite"><li>Numbers from the paper, Sec. 3.3 and Sec. D: identical predictions, scored under each protocol.</li></ul>
+  <aside class="notes">
+    <p>Here is the evidence. We take identical predictions and score them under different protocols, relative to our robust one.</p>
+    <p data-at="1">For VGGT-Ω and DA3-G, a plain least-squares depth fit instead of a robust fit raises AbsRel by 55 to 59 percent.</p>
+    <p data-at="2">For Lotus-D, which predicts disparity, fitting in depth space instead of its native space roughly triples the error.</p>
+    <p data-at="3">For trajectories, Umeyama alignment makes failing trajectories look 2.6 times better than their true ATE.</p>
+    <p data-at="4">So a reported gap between two models may come from the evaluation, not from the models.</p>
+  </aside>
 </section>
 
 <!-- 6 =================================================================== SpatialArena ("This Thesis") -->
@@ -175,6 +207,9 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <div class="part p3"><div class="pic"><img src="figs/fig4_mono_curve.jpg" alt=""></div><h4>52 Models</h4><p>five families</p></div>
   </div>
   <p class="line" style="top:712px;font-size:36px">and <span class="u">excludes the datasets models were trained on</span> from the ranking</p>
+  <aside class="notes">
+    <p>This is why we built SpatialArena: one open arena with the same metrics and the same rules. It rests on three parts: broad data, with five tasks and 24 datasets; robust alignment of depth and trajectories; and fair evaluation of 52 models in five families. It also excludes the datasets models were trained on from the ranking.</p>
+  </aside>
 </section>
 
 <!-- 7 ==================================================================================== at a glance -->
@@ -183,6 +218,9 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
   <p class="st">Benchmarks, Per-Dataset Scores, Models, and Our Scenes</p>
   <div class="fig" style="left:150px;right:150px;top:196px;height:600px"><img src="figs/fig1_overview.jpg" alt="Figure 1 of the paper"></div>
   <p class="cap" style="position:absolute;left:100px;right:100px;top:806px;font-size:21px">(a) SpatialArena against existing geometry benchmarks along six axes; (b) datasets, models and longest sequence; (c) score of eight leading models per dataset; (d) models by family; (e) Spatial Arena scenes.</p>
+  <aside class="notes">
+    <p>Here is SpatialArena at a glance. Panel (a) compares it with existing geometry benchmarks along six axes; (b) counts datasets, models and the longest sequence; (c) gives the score of eight leading models per dataset; (d) lists the models by family; and (e) shows our own Spatial Arena scenes.</p>
+  </aside>
 </section>
 
 <!-- 8 ======================================================================================== part 1 -->
@@ -195,6 +233,9 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <div class="part p2"><div class="pic"><canvas class="traj-thumb" width="560" height="320"></canvas></div><h4>Robust Alignment</h4><p>depth &amp; trajectories</p></div>
     <div class="part p3"><div class="pic"><img src="figs/fig4_mono_curve.jpg" alt=""></div><h4>52 Models</h4><p>five families</p></div>
   </div>
+  <aside class="notes">
+    <p>Part one: the tasks and the data.</p>
+  </aside>
 </section>
 
 <!-- 9 ==================================================================================== table 1 -->
@@ -214,6 +255,14 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     </table>
     <p class="tcap" style="margin-top:12px"><b>Table 1.</b> 34 task–dataset pairs, 456 evaluation cases. SLAM is split into short, long and large range tracks by input length. <sup>†</sup>Excluded from the aggregate ranking.</p>
   </div>
+  <aside class="notes">
+    <p>We define five tasks under one protocol.</p>
+    <p data-at="1">MonoDepth: one RGB image, affine-aligned per image, on ten datasets including ours, scored by AbsRel, delta thresholds and normal error.</p>
+    <p data-at="2">VideoDepth: depth for a whole clip with one affine alignment per sequence, so it also tests temporal consistency.</p>
+    <p data-at="3">MVRecon: multi-view reconstruction, Sim(3)-aligned on the poses and fused with TSDF, scored by accuracy, completeness and F-score.</p>
+    <p data-at="4">SfM: camera poses, scored pairwise by rotation and translation accuracy, AUC and mAA, plus ATE after a Sim(3) fit.</p>
+    <p data-at="5">And SLAM, split into short, long and large ranges by input length. In total: 34 task–dataset pairs and 456 evaluation cases. Datasets marked with a dagger are excluded from the ranking.</p>
+  </aside>
 </section>
 
 <!-- 10 ================================================================================== input tracks -->
@@ -235,6 +284,12 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <li>All methods receive <b>identical input frames</b> and are scored at <b>GT resolution</b></li>
     <li>Only the <b>rgb</b> track enters the ranking</li>
   </ul>
+  <aside class="notes">
+    <p>Many models can also use geometric priors, so we make priors an explicit axis of the protocol. The rgb track gives only images, for every task.</p>
+    <p data-at="1">The rgbc track adds ground-truth COLMAP cameras, for VideoDepth and MVRecon.</p>
+    <p data-at="2">The rgbd track adds ground-truth depth maps, for MVRecon, SfM and SLAM.</p>
+    <p data-at="3">A task–track pair is evaluated only if the prior does not reveal the target. All methods get identical input frames and are scored at GT resolution, and only the rgb track enters the ranking.</p>
+  </aside>
 </section>
 
 <!-- 11 ===================================================================================== datasets -->
@@ -243,6 +298,9 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
   <p class="st"><span class="gold">23 Public Datasets</span> with 418,929 Images, plus Our Captures</p>
   <div class="fig" style="left:150px;right:150px;top:196px;height:556px"><img src="figs/fig2_datasets.jpg" alt="Figure 2 of the paper"></div>
   <p class="cap" style="position:absolute;left:90px;right:90px;top:766px;font-size:21px">All five tasks test indoor and outdoor scenes; aerial views, internet photos and recordings of more than 10k frames are tested by one task each. Spatial Arena adds large-scale scenes with accurate poses and depth to all five tasks.</p>
+  <aside class="notes">
+    <p>We test on 23 public datasets with almost 419 thousand images, plus our own captures. All five tasks cover indoor and outdoor scenes; aerial views, internet photos and recordings longer than ten thousand frames are each tested by one task. Our Spatial Arena dataset adds large-scale scenes with accurate poses and depth to all five tasks.</p>
+  </aside>
 </section>
 
 <!-- 12 ========================================================================= spatial arena dataset -->
@@ -258,6 +316,14 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <li data-s="5">feeds <b>all five tasks</b></li>
   </ul>
   <p class="cap" style="position:absolute;left:70px;width:880px;top:672px;font-size:21px">Museum halls, station concourses, a library, an office floor, a stairwell; streets, alleys, gardens, markets, plazas and monuments. The front camera faces the walking direction, the two side cameras look up and sideways.</p>
+  <aside class="notes">
+    <p>We recorded the Spatial Arena dataset with a handheld rig: a LiDAR and three cameras. The front camera faces the walking direction; the two side cameras look up and sideways.</p>
+    <p data-at="1">It has 30 scenes, 13 indoor and 17 outdoor: museum halls, stations, a library, streets, markets and monuments.</p>
+    <p data-at="2">Walks range from 18 meters to over one kilometer,</p>
+    <p data-at="3">and LiDAR depth ranges from under one meter to over a hundred meters.</p>
+    <p data-at="4">That gives 32,655 unique images,</p>
+    <p data-at="5">and the same recordings feed all five tasks.</p>
+  </aside>
 </section>
 
 <!-- 13 =========================================================================== LiDAR maps replay -->
@@ -278,6 +344,9 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     </div>
   </div>
   <p class="cap capture-stats" style="position:absolute;left:40px;width:960px;top:822px;font-size:20px"></p>
+  <aside class="notes">
+    <p>Here are two of our sequences, live. Each frame's LiDAR depth is fused along the ground-truth poses into a map while the rig moves along its trajectory. On the right are the current image and its LiDAR depth. You can drag to orbit, and double-click to follow the rig again.</p>
+  </aside>
 </section>
 
 <!-- 14 ==================================================================== ground truth pipeline -->
@@ -297,6 +366,13 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <li><b>98.3%</b> / <b>98.2%</b> of LiDAR pixels agree within ±25% (MonoDepth / VideoDepth; AbsRel 0.036 / 0.030)</li>
     <li>The projected LiDAR depth remains the <b>sparse metric reference</b></li>
   </ul>
+  <aside class="notes">
+    <p>How do we get ground truth? We start from the LiDAR and the three cameras, run LiDAR SLAM, and refine the poses with iterative global bundle adjustment.</p>
+    <p data-at="1">We project the LiDAR map into each camera with a z-buffer to get sparse metric depth, and mask people, vehicles and sky with SAM 3.1.</p>
+    <p data-at="2">For dense depth, we train LiDAR-supervised 3D Gaussian Splatting with depth–normal and multi-view consistency.</p>
+    <p data-at="3">We validate it against the LiDAR, keep views whose render PSNR is above the median, and check every depth frame by hand.</p>
+    <p data-at="4">About 98 percent of LiDAR pixels agree within plus or minus 25 percent, with an AbsRel of 3.6 and 3.0 percent. The projected LiDAR depth remains the sparse metric reference.</p>
+  </aside>
 </section>
 
 <!-- 15 ================================================================================ video depth -->
@@ -314,6 +390,9 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
   <ul class="bul sm body" style="top:690px">
     <li>The dense depth <b>fills the gaps</b> between LiDAR returns; masked regions stay invalid</li>
   </ul>
+  <aside class="notes">
+    <p>These clips show the result: the image, the sparse LiDAR depth and the dense rendered depth. Nearer is warmer; black is masked or has no return. The dense depth fills the gaps between LiDAR returns, while masked regions stay invalid.</p>
+  </aside>
 </section>
 
 <!-- 16 ======================================================================================= part 2 -->
@@ -326,6 +405,9 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <div class="part p2"><div class="pic"><canvas class="traj-thumb" width="560" height="320"></canvas></div><h4>Robust Alignment</h4><p>depth &amp; trajectories</p></div>
     <div class="part p3"><div class="pic"><img src="figs/fig4_mono_curve.jpg" alt=""></div><h4>52 Models</h4><p>five families</p></div>
   </div>
+  <aside class="notes">
+    <p>Part two: robust alignment.</p>
+  </aside>
 </section>
 
 <!-- 17 =========================================================================== depth alignment eq -->
@@ -339,6 +421,14 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <div data-s="4"><p class="lbl" style="font-size:30px;font-weight:700;margin-bottom:8px">3. Huber IRLS</p><p class="lbl" style="font-size:24px;line-height:1.4">\(\rho_\delta\) with \(\delta = 0.05\), relative to the median \(m\). From the least-squares start, closed-form reweighted fits until convergence: <span class="green">deterministic</span>, no learning rate.</p></div>
   </div>
   <p class="line" style="top:742px;font-size:34px" data-s="5">Depth discontinuities, thin structures and moving objects get only <span class="redk">linear influence</span></p>
+  <aside class="notes">
+    <p>Most models predict depth only up to an unknown scale and shift, so we must align before scoring. Our key idea is a robust alignment in the model's native output space.</p>
+    <p data-at="1">We fit a scale a and a shift b by minimizing a Huber loss of the residuals, normalized by the median, over all valid pixels.</p>
+    <p data-at="2">First, the pixel domain comes only from the ground truth: finite GT, inside the valid range and mask. The prediction plays no role, and a non-finite prediction fails the case.</p>
+    <p data-at="3">Second, we fit in the native space: depth for depth models, disparity for disparity models. An affine map matches the ambiguity only in the space a model was trained in.</p>
+    <p data-at="4">Third, we solve it with Huber IRLS, delta 0.05, starting from least squares: closed-form reweighted fits until convergence. Deterministic, with no learning rate.</p>
+    <p data-at="5">As a result, depth discontinuities, thin structures and moving objects have only linear influence on the fit.</p>
+  </aside>
 </section>
 
 <!-- 18 ==================================================================== depth alignment animation -->
@@ -358,6 +448,9 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
   </div>
   <p class="readout df-readout" style="position:absolute;left:50px;right:50px;top:826px;text-align:center"></p>
   <ul class="cite"><li>Koch <i>et al.</i> Evaluation of CNN-based Single-Image Depth Estimation Methods (<b>iBims-1</b>). ECCV Workshops 2018, CC BY 4.0 &nbsp; • the benchmark's own full-resolution fit, replayed</li></ul>
+  <aside class="notes">
+    <p>This is the benchmark's own fit of MoGe on a real iBims-1 frame, replayed step by step. It starts from the least-squares solution, and with each IRLS iteration the outliers lose weight. Watch the scatter, loss and AbsRel curves, and the error map on the top right.</p>
+  </aside>
 </section>
 
 <!-- 19 ==================================================================== Umeyama hides failures -->
@@ -372,6 +465,12 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
   </ul>
   <p class="readout traj-umeyama-note" style="position:absolute;left:60px;width:760px;top:810px;text-align:center"></p>
   <ul class="cite"><li>Umeyama. Least-squares estimation of transformation parameters between two point patterns. TPAMI 1991 &nbsp; • Grupp. <b>evo</b>: Python package for the evaluation of odometry and SLAM. 2017</li></ul>
+  <aside class="notes">
+    <p>For trajectories, the standard fit hides failures.</p>
+    <p data-at="1">Nearly every paper uses the Umeyama fit on camera centers, as implemented in evo.</p>
+    <p data-at="2">It is least squares over all frames, so a tracking jump or a few wrong frames drag the whole alignment, and the reported ATE falls below the true one.</p>
+    <p data-at="3">And rotation about a straight path cannot be observed from centers alone: the problem is ill-conditioned, and singular when the path is exactly straight.</p>
+  </aside>
 </section>
 
 <!-- 20 ============================================================================ trajectory eqs -->
@@ -394,6 +493,15 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <li>On clean data as precise as a least-squares fit; one estimator for <b>MVRecon, SfM and SLAM</b></li>
   </ul>
   <ul class="cite"><li>Dellaert. Factor Graphs and <b>GTSAM</b>: A Hands-on Introduction. Georgia Tech 2012 &nbsp; • Rousseeuw. Least Median of Squares Regression (<b>LMedS</b>). JASA 1984</li></ul>
+  <aside class="notes">
+    <p>Our key idea is a pose-aware, outlier-robust Sim(3) alignment.</p>
+    <p data-at="1">The energy combines rotation and translation residuals for every frame, each normalized by its own sigma, with a per-frame weight.</p>
+    <p data-at="2">We start with LMedS RANSAC on two-frame minimal samples, with a fixed seed,</p>
+    <p data-at="3">refit on its inliers,</p>
+    <p data-at="4">then run Cauchy-weighted IRLS on every frame with Levenberg–Marquardt.</p>
+    <p data-at="5">If that fails, we fall back to a center-only fit and flag it.</p>
+    <p data-at="6">Using orientations makes rotation observable on straight paths. Gross errors keep a near-zero weight, so the result no longer depends on the seed. On clean data it is as precise as least squares, and one estimator serves MVRecon, SfM and SLAM.</p>
+  </aside>
 </section>
 
 <!-- 21 ===================================================================== trajectory 3D demo -->
@@ -446,6 +554,9 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
                     </div>
   </div>
   <ul class="cite"><li>Sturm <i>et al.</i> A Benchmark for the Evaluation of RGB-D SLAM Systems (<b>TUM RGB-D</b>). IROS 2012, CC BY 4.0 &nbsp; • the alignment study, replayed in 3D: drag to orbit, Ctrl/⌘ + scroll to zoom</li></ul>
+  <aside class="notes">
+    <p>Here is the evaluator's own estimator, step by step, on real TUM RGB-D trajectories: the two-frame samples, the inlier refit and each Cauchy IRLS iteration, compared with Umeyama. The curve on the right tracks the ATE ratio: one means exact, below one hides error, above one inflates it.</p>
+  </aside>
 </section>
 
 <!-- 22 ============================================================================== study table -->
@@ -467,6 +578,13 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <p class="tcap" style="margin-top:14px"><b>Table.</b> Median ATE ratio (reported / true) over trials on real TUM RGB-D and 7-Scenes GT and synthetic paths; &lt; 1 hides error, &gt; 1 inflates it. Last row: median rotation error.</p>
   </div>
   <p class="line" style="top:710px;font-size:36px" data-s="4">Our estimator is the only one that is <span class="green">exact on every failure mode</span> it can be</p>
+  <aside class="notes">
+    <p>In a controlled study we compare the ATE ratio, reported over true, where one is exact. Under plain noise, every estimator is fine.</p>
+    <p data-at="1">With 45 percent outlier frames or a tracking jump, Umeyama reports only 0.38 and 0.51 of the true error; R-DAGSfM and ours are exact.</p>
+    <p data-at="2">Under rotation noise, R-DAGSfM inflates the error almost three times while ours stays exact. Under smooth drift, all three hide part of the error.</p>
+    <p data-at="3">On near-collinear paths, Umeyama's rotation is off by 86 degrees; ours recovers it exactly.</p>
+    <p data-at="4">So our estimator is the only one that is exact on every failure mode where exactness is possible.</p>
+  </aside>
 </section>
 
 <!-- 23 ======================================================================================= part 3 -->
@@ -479,6 +597,9 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <div class="part p2"><div class="pic"><canvas class="traj-thumb" width="560" height="320"></canvas></div><h4>Robust Alignment</h4><p>depth &amp; trajectories</p></div>
     <div class="part p3"><div class="pic"><img src="figs/fig4_mono_curve.jpg" alt=""></div><h4>52 Models</h4><p>five families</p></div>
   </div>
+  <aside class="notes">
+    <p>Part three: fair evaluation.</p>
+  </aside>
 </section>
 
 <!-- 24 =================================================================================== table 2 -->
@@ -498,10 +619,22 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     </table>
     <p class="tcap" style="margin-top:12px"><b>Table 2.</b> M = MonoDepth, V = VideoDepth, R = MVRecon, S = SfM, L = SLAM. *Also accepts geometric priors. <sup>§</sup>Commercial, queried through its API.</p>
   </div>
+  <aside class="notes">
+    <p>We evaluate 52 models in five families.</p>
+    <p data-at="1">Twenty feed-forward 3D and 4D models, from DUSt3R to VGGT-Ω, DA3 and Déjà View, which cover all five tasks.</p>
+    <p data-at="2">Ten monocular depth models, such as Marigold, MoGe and Depth Pro.</p>
+    <p data-at="3">Six video generative models, such as DepthCrafter and DVD.</p>
+    <p data-at="4">Nine long-sequence and SLAM systems, including VGGT-Long, Pi-Long and VGGT-SLAM.</p>
+    <p data-at="5">And seven vision–language models, three of them commercial and queried through their APIs.</p>
+  </aside>
 </section>
 
 <!-- 25 ====================================================================================== results -->
-<section class="slide" data-title="Results"><div class="divider">Results</div></section>
+<section class="slide" data-title="Results"><div class="divider">Results</div>
+  <aside class="notes">
+    <p>Now, the results.</p>
+  </aside>
+</section>
 
 <!-- 26 =================================================================================== leaderboard -->
 <section class="slide" data-title="Leaderboard">
@@ -514,6 +647,11 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     </table>
     <p class="tcap" style="margin-top:10px"><b>Table 3</b> (top 12 of 52). Each (task, dataset, metric) cell is min–max normalized to [0, 100]; Score is the mean of the five task scores, a missing task counting 0. AR: average task rank. <span style="background:#ffd966">Gold</span>, <span style="background:#d9d9d9">silver</span>, <span style="background:#f4b183">bronze</span>: top three of each column; small numbers: rank.</p>
   </div>
+  <aside class="notes">
+    <p>Here is the leaderboard, the top 12 of 52. Every task, dataset and metric cell is min–max normalized to 0 to 100, and the score is the mean of the five task scores. VGGT-Ω leads with 87.6, followed by π³-X and Déjà View.</p>
+    <p data-at="1">Next come IGGT4D and the DA3 variants. DA3-G and DA3-NGL are first and second on MVRecon, but score only about 34 on SLAM.</p>
+    <p data-at="2">Further down are VGGT, its variants, and AMB3R. A task a model cannot run counts as zero.</p>
+  </aside>
 </section>
 
 <!-- 27 ==================================================================================== leaders -->
@@ -528,6 +666,14 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <li data-s="4">SLAM: <b>VGGT-Ω</b> on short and long ranges, <b>Pi-Long</b> on the large range</li>
     <li data-s="5">On the 7 ranked MVRecon datasets, <span class="redk">5 different models</span> have the best F-score</li>
   </ul>
+  <aside class="notes">
+    <p>But no model leads on every dataset.</p>
+    <p data-at="1">VGGT-Ω is first overall and leads VideoDepth and SfM.</p>
+    <p data-at="2">MoGe-3 leads MonoDepth,</p>
+    <p data-at="3">and DA3-G leads MVRecon.</p>
+    <p data-at="4">In SLAM, VGGT-Ω leads the short and long ranges, and Pi-Long the large range.</p>
+    <p data-at="5">On the seven ranked MVRecon datasets, five different models have the best F-score.</p>
+  </aside>
 </section>
 
 <!-- 28 =================================================================================== highlight -->
@@ -539,6 +685,12 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <div class="part p1" data-s="2"><div class="pic"><span class="bignum">45→5.6%</span></div><h4>VideoDepth AbsRel</h4><p>feed-forward 3D/4D</p></div>
     <div class="part p2" data-s="3"><div class="pic"><span class="bignum">×2.8</span></div><h4>VLMs in one year</h4><p>yet still far behind</p></div>
   </div>
+  <aside class="notes">
+    <p>If you remember one thing: single-image depth is close to saturation, and progress now comes from consistency across frames and views.</p>
+    <p data-at="1">The best MonoDepth AbsRel improved only from 5.5 to 4.9 percent in two years.</p>
+    <p data-at="2">Meanwhile, the VideoDepth AbsRel of feed-forward 3D/4D models dropped from 45 to 5.6 percent.</p>
+    <p data-at="3">And vision–language models improved 2.8 times in one year, yet they are still far behind.</p>
+  </aside>
 </section>
 
 <!-- 29 =================================================================================== finding 1 -->
@@ -553,6 +705,13 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <li data-s="3">Best AbsRel <b>5.5%</b> (MoGe, 2024) → <b>4.9%</b> (MoGe-3, 2026)</li>
     <li data-s="4">Coarse accuracy is saturated, fine is not: δ<sub>1.25</sub> = 96%, but δ<sub>1.03</sub> = <span class="redk">62%</span></li>
   </ul>
+  <aside class="notes">
+    <p>Finding one: single-image depth is close to saturation. This plot shows the MonoDepth score against paper date, with a trend line per family.</p>
+    <p data-at="1">Even the earliest models already score 75 to 80.</p>
+    <p data-at="2">The trends are slow: plus 2.2 points a year for 3D/4D models and plus 1.6 for depth models.</p>
+    <p data-at="3">The best AbsRel went from 5.5 percent with MoGe in 2024 to 4.9 with MoGe-3 in 2026.</p>
+    <p data-at="4">Coarse accuracy is saturated, but fine accuracy is not: delta at 1.25 is 96 percent, while delta at 1.03 is only 62.</p>
+  </aside>
 </section>
 
 <!-- 30 =================================================================================== finding 2 -->
@@ -575,6 +734,14 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <li data-s="4">They <b>match</b> the depth specialists on MonoDepth (VGGT-Ω 96.3 vs MoGe-3 97.5)</li>
     <li data-s="5">Still rising steeply: <b>+27.1</b> / yr on MVRecon, <b>+25.8</b> / yr on SLAM</li>
   </ul>
+  <aside class="notes">
+    <p>Finding two: general models are absorbing specialized ones. Look at the best VideoDepth AbsRel.</p>
+    <p data-at="1">DUSt3R, an early 3D/4D model, had 45 percent.</p>
+    <p data-at="2">DVD, the best dedicated video depth model, reaches 11.</p>
+    <p data-at="3">VGGT-Ω, a 3D/4D model, reaches 5.6. 3D/4D models gain 28 points a year on VideoDepth and have beaten the best video depth model since mid-2025.</p>
+    <p data-at="4">They also match the depth specialists on MonoDepth: 96.3 for VGGT-Ω against 97.5 for MoGe-3.</p>
+    <p data-at="5">And they are still rising steeply: about 27 points a year on MVRecon and 26 on SLAM.</p>
+  </aside>
 </section>
 
 <!-- 31 =================================================================================== finding 3 -->
@@ -602,6 +769,13 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <li data-s="3">At this rate, parity around <b>late 2027</b> (MonoDepth), <b>late 2028</b> (VideoDepth)</li>
     <li data-s="4">δ<sub>1.03</sub> at most <span class="redk">27%</span>: they lack <b>metric precision</b> and <b>consistency</b> across frames</li>
   </ul>
+  <aside class="notes">
+    <p>Finding three: vision–language models improve fastest but remain far behind. On top are the two leading geometry models, with an AbsRel of 5 to 6 percent.</p>
+    <p data-at="1">Below are the VLMs. The best, Gemini 4 Argon, has 14.8 percent AbsRel; the others go up to over 40.</p>
+    <p data-at="2">Still, the best AbsRel went from 42 to 15 percent in one year, 2.8 times better.</p>
+    <p data-at="3">At this rate they would reach parity around late 2027 on MonoDepth and late 2028 on VideoDepth.</p>
+    <p data-at="4">But delta 1.03 is at most 27 percent: they lack metric precision and consistency across frames.</p>
+  </aside>
 </section>
 
 <!-- 32 ============================================================================= generalization -->
@@ -627,6 +801,14 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     </svg>
   </div>
   <p class="line" style="top:712px;font-size:36px" data-s="5">Large, uncontrolled scenes, rather than more of the existing test sets,<br>are where <span class="gold">generalization still has to be won</span></p>
+  <aside class="notes">
+    <p>How well do models generalize? Large, uncontrolled scenes remain hard.</p>
+    <p data-at="1">On public datasets, the best MonoDepth AbsRel is between 2.4 and 8 percent.</p>
+    <p data-at="2">On Spatial Arena it is 14.2 percent,</p>
+    <p data-at="3">even though our dense ground truth agrees with the LiDAR to 3.6 percent. The gap is in the models, not the ground truth.</p>
+    <p data-at="4">For MVRecon the gap is larger still: best F-scores of 0.29 to 0.95 on public data, but only 0.073 on Spatial Arena.</p>
+    <p data-at="5">Large, uncontrolled scenes, rather than more of the existing test sets, are where generalization still has to be won.</p>
+  </aside>
 </section>
 
 <!-- 33 ================================================================================= robustness -->
@@ -648,6 +830,13 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
     <li data-s="3">ZipMap runs out of GPU memory on <span class="redk">every</span> Oxford Spires and VBR sequence; Scal3R on <span class="redk">6 of 7</span> VBR sequences</li>
     <li data-s="4">Needed next: <b>bounded-memory inference</b> and <b>failure detection</b>, more than gains on short clips</li>
   </ul>
+  <aside class="notes">
+    <p>And robustness: long recordings remain out of reach. On the short and long SLAM ranges, up to about 1,200 frames, feed-forward and long-sequence models compete, and VGGT-Ω leads.</p>
+    <p data-at="1">The large range has up to almost 19 thousand frames. Only long-sequence systems enter, and the chunked Pi-Long leads.</p>
+    <p data-at="2">No feed-forward model runs the large range on its own.</p>
+    <p data-at="3">ZipMap runs out of GPU memory on every Oxford Spires and VBR sequence, and Scal3R on six of the seven VBR sequences.</p>
+    <p data-at="4">What is needed next is bounded-memory inference and failure detection, more than gains on short clips.</p>
+  </aside>
 </section>
 
 <!-- 34 ============================================================================ qualitative mono -->
@@ -656,6 +845,9 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
   <p class="st">MonoDepth on AerialMetric</p>
   <div class="fig" style="left:120px;right:120px;top:200px;height:580px"><img src="figs/fig5_mono_preds.jpg" alt="Figure 5 of the paper"></div>
   <p class="cap" style="position:absolute;left:90px;right:90px;top:792px;font-size:21px"><b>Figure 5.</b> Predictions aligned and colored on the ground-truth scale (black: masked); each tag gives the frame's AbsRel. All models recover the coarse layout; MoGe-3 has the lowest error (2.1%).</p>
+  <aside class="notes">
+    <p>Some qualitative results. This is MonoDepth on AerialMetric, with predictions aligned and colored on the ground-truth scale; each tag gives the frame's AbsRel. All models recover the coarse layout, and MoGe-3 has the lowest error, 2.1 percent.</p>
+  </aside>
 </section>
 
 <!-- 35 ========================================================================== qualitative recon -->
@@ -665,6 +857,9 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]] }, svg: { fontCache: "glo
   <div class="fig" style="left:40px;right:40px;top:230px;height:400px"><img src="figs/fig6_mvrecon.jpg" alt="Figure 6 of the paper"></div>
   <p class="cap" style="position:absolute;left:90px;right:90px;top:660px;font-size:21px"><b>Figure 6.</b> Reconstructions aligned to the ground truth as in evaluation; GT cameras in black, predicted in purple; tags give F-score (τ = 25 cm), Acc and Comp (m).</p>
   <ul class="bul sm body" style="top:740px"><li>DA3-NGL has the highest F-score on both scenes (0.848, 0.910); FastVGGT beats VGGT on the courtyard (0.791 vs 0.173)</li></ul>
+  <aside class="notes">
+    <p>And MVRecon on ETH3D and Tanks and Temples, aligned to the ground truth as in evaluation: GT cameras in black, predictions in purple. DA3-NGL has the highest F-score on both scenes. Interestingly, FastVGGT beats VGGT on the courtyard, 0.79 against 0.17.</p>
+  </aside>
 </section>
 
 <!-- 36 ===================================================================================== toolbox -->
@@ -696,6 +891,13 @@ bench.<span class="f">export_report</span>(<span class="s">"./report"</span>)</p
     <li data-s="3">Every dataset on Hugging Face, one archive per scene</li>
     <li data-s="4">An open <b>leaderboard</b> and artifact viewer for every prediction</li>
   </ul>
+  <aside class="notes">
+    <p>Everything is open. To evaluate your own model, you fill in one command template: choose the datasets, give the command that runs your model, then plan, evaluate and export a report.</p>
+    <p data-at="1">The toolbox is artifact-only: the evaluator never imports your model; it only reads the depths and cameras you write.</p>
+    <p data-at="2">It plans, runs and scores locally or on SLURM.</p>
+    <p data-at="3">Every dataset is on Hugging Face, one archive per scene,</p>
+    <p data-at="4">and there is an open leaderboard, with an artifact viewer for every prediction.</p>
+  </aside>
 </section>
 
 <!-- 37 ================================================================================== limitations -->
@@ -709,6 +911,12 @@ bench.<span class="f">export_report</span>(<span class="s">"./report"</span>)</p
       <li data-s="3">The leaderboard stays <b>open</b> to new models and datasets</li>
     </ul>
   </div>
+  <aside class="notes">
+    <p>A few limitations.</p>
+    <p data-at="1">The trends rest on one to three years of releases per family, so they are indicative, not forecasts.</p>
+    <p data-at="2">Commercial VLMs are evaluated on MonoDepth only.</p>
+    <p data-at="3">And the leaderboard stays open to new models and datasets, so these conclusions can be revisited.</p>
+  </aside>
 </section>
 
 <!-- 38 ================================================================================= conclusion -->
@@ -723,10 +931,17 @@ bench.<span class="f">export_report</span>(<span class="s">"./report"</span>)</p
     <li>Single-image depth is close to saturation; progress comes from <b>consistency across frames and views</b></li>
     <li>No model leads on every dataset; <b>long recordings</b> and <b>large scenes</b> remain open</li>
   </ul>
+  <aside class="notes">
+    <p>To conclude: SpatialArena brings broad data, robust alignment and fair evaluation of 52 models under one protocol. Single-image depth is close to saturation, and progress now comes from consistency across frames and views. No model leads on every dataset, and long recordings and large scenes remain open problems.</p>
+  </aside>
 </section>
 
 <!-- 39 ===================================================================================== thanks -->
-<section class="slide" data-title="Thanks"><div class="thanks"><span>Thanks for listening!</span></div></section>
+<section class="slide" data-title="Thanks"><div class="thanks"><span>Thanks for listening!</span></div>
+  <aside class="notes">
+    <p>Thank you for listening. I'm happy to take questions.</p>
+  </aside>
+</section>
 
 </div></div>
 
@@ -739,6 +954,8 @@ bench.<span class="f">export_report</span>(<span class="s">"./report"</span>)</p
   <button class="ctl" id="laserToggle" title="Laser pointer (L)">L</button>
   <button class="ctl" id="fullscreenToggle" title="Fullscreen (F)">F</button>
   <button class="ctl" id="pdfExport" title="Print / PDF">PDF</button>
+  <button class="ctl" id="captionsToggle" title="Captions: the speaker notes of the current step (C)">CC</button>
+  <button class="ctl" id="presenterOpen" title="Presenter window: notes, next slide, timer (P)">P</button>
 </div>
 <div class="laser-dot" id="laserDot"></div>
 <script src="js/deck.js"></script>
